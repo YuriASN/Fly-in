@@ -105,9 +105,10 @@ class Application(tk.Tk):
         self.scroll_y: tk.Scrollbar | None = None
         self.playing: bool = False
         self.speed = 700
-        self._get_levels_grid(levels)
         self._menu_widget()
+        self._get_levels_grid(levels)
         self._control_widget()
+        self._turn_widget()
         self._home_loader()
         self.grid()
 
@@ -181,56 +182,6 @@ class Application(tk.Tk):
 
         except Exception as err:
             raise Exception(f"While playing: {err}")
-
-    def _control_widget(self, forward: bool | None = None,
-                        backward: bool | None = None,
-                        play: bool | None = None) -> None:
-        def _forward_widget(activate: bool) -> None:
-            if activate:
-                self.forward_button.configure(state="normal")
-            else:
-                self.forward_button.configure(state="disabled")
-
-        def _backward_widget(activate: bool) -> None:
-            if activate:
-                self.backward_button.configure(state="normal")
-            else:
-                self.backward_button.configure(state="disabled")
-
-        def _play_pause_widget(activate: bool) -> None:
-            if activate:
-                self.play_button.configure(state="normal")
-            else:
-                self.play_button.configure(state="disabled", text="Play")
-
-        if all(each is None for each in [forward, backward, play]):
-            self.control_frame = tk.LabelFrame(self, labelanchor="nw",
-                                               text="Controls", padx=6, pady=6,
-                                               font=(FONT, FONT_SZ),
-                                               name="control")
-            self.forward_button = tk.Button(
-                self.control_frame, text="Next", padx=6, pady=6,
-                font=(FONT, FONT_SZ), command=self._move_forward)
-            self.forward_button.grid(row=0, column=2)
-
-            self.backward_button = tk.Button(
-                self.control_frame, text="Prev.", padx=6, pady=6,
-                font=(FONT, FONT_SZ), state="disabled",
-                command=self._move_backwards)
-            self.backward_button.grid(row=0, column=0)
-
-            self.play_button = tk.Button(
-                self.control_frame, text="Play", padx=6, pady=6,
-                font=(FONT, FONT_SZ), width=5,
-                command=self._play_pause)
-            self.play_button.grid(row=0, column=1)
-
-        if isinstance(forward, bool):
-            _forward_widget(forward)
-        if isinstance(backward, bool):
-            _backward_widget(backward)
-        if isinstance(play, bool):
-            _play_pause_widget(play)
 
     def _map_put(self, map: Map) -> None:
         CELL_W, CELL_H, MARGIN = 240, 120, 60
@@ -433,6 +384,8 @@ class Application(tk.Tk):
             if not self.control_frame.winfo_ismapped():
                 self.control_frame.grid(row=0, column=0, sticky="N")
 
+            self._turn_widget(self.map.turn)
+
             self.update_idletasks()
 
         except Exception as err:
@@ -508,10 +461,79 @@ class Application(tk.Tk):
             self.menu_frame = tk.LabelFrame(
                 self, labelanchor="nw", text="Menu", padx=6, pady=6,
                 font=(FONT, FONT_SZ), name="menu")
-            _quit_widget(self)
             self.home_button = _home_widget(self)
+            _quit_widget(self)
             self.menu_frame.grid(row=0, column=0, sticky="NW")
 
         except Exception as err:
             raise Exception(f"{C_RED}Creating menu: {err}"
                             f"{C_CLEAR}\n\n{traceback.format_exc()}")
+
+    def _turn_widget(self, turn: int | None = None) -> None:
+
+        def _turn_update(self, turn: int) -> None:
+            self._turn_counter.configure(text=f"{turn}")
+
+        if turn is None:
+            self._turn_display = tk.LabelFrame(
+                self, text="Turn", padx=6, pady=6,
+                font=(FONT, FONT_SZ), name="turn", labelanchor="n")
+            self._turn_counter = tk.Label(
+                self._turn_display, anchor="center", padx=6, pady=6,
+                relief="raised", text="0")
+            self._turn_counter.grid(padx=2, pady=2)
+        else:
+            _turn_update(self, turn)
+            self._turn_display.grid(row=0, column=0,
+                                    sticky="ne", padx=2, pady=2)
+
+    def _control_widget(self, forward: bool | None = None,
+                        backward: bool | None = None,
+                        play: bool | None = None,
+                        turn: int | None = None) -> None:
+        def _forward_widget(activate: bool) -> None:
+            if activate:
+                self.forward_button.configure(state="normal")
+            else:
+                self.forward_button.configure(state="disabled")
+
+        def _backward_widget(activate: bool) -> None:
+            if activate:
+                self.backward_button.configure(state="normal")
+            else:
+                self.backward_button.configure(state="disabled")
+
+        def _play_pause_widget(activate: bool) -> None:
+            if activate:
+                self.play_button.configure(state="normal")
+            else:
+                self.play_button.configure(state="disabled", text="Play")
+
+        if all(each is None for each in [forward, backward, play, turn]):
+            self.control_frame = tk.LabelFrame(self, labelanchor="nw",
+                                               text="Controls", padx=6, pady=6,
+                                               font=(FONT, FONT_SZ),
+                                               name="control")
+            self.backward_button = tk.Button(
+                self.control_frame, text="Prev.", padx=6, pady=6,
+                font=(FONT, FONT_SZ), state="disabled",
+                command=self._move_backwards)
+            self.backward_button.grid(row=0, column=0)
+
+            self.play_button = tk.Button(
+                self.control_frame, text="Play", padx=6, pady=6,
+                font=(FONT, FONT_SZ), width=5,
+                command=self._play_pause)
+            self.play_button.grid(row=0, column=1)
+
+            self.forward_button = tk.Button(
+                self.control_frame, text="Next", padx=6, pady=6,
+                font=(FONT, FONT_SZ), command=self._move_forward)
+            self.forward_button.grid(row=0, column=2)
+
+        if isinstance(forward, bool):
+            _forward_widget(forward)
+        if isinstance(backward, bool):
+            _backward_widget(backward)
+        if isinstance(play, bool):
+            _play_pause_widget(play)
