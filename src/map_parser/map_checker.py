@@ -254,7 +254,8 @@ class Map(BaseModel):
 
 
 def map_creator(map_file: Path) -> Map:
-    def hub_factory(value: str, start_or_end: bool = False) -> Hub:
+    def hub_factory(value: str, nb_drones: int,
+                    start_or_end: bool = False) -> Hub:
         try:
             _zone_adapter: TypeAdapter[Zones] = TypeAdapter(Zones)
             zone = _zone_adapter.validate_python("normal")
@@ -280,16 +281,17 @@ def map_creator(map_file: Path) -> Map:
                         if max_drones != -1:
                             raise DuplicatedError(
                                 f"On hub '{name}' max_drones is duplicated!")
-                        if start_or_end:
-                            max_drones = nb_drones
-                        else:
-                            max_drones = int(each.split("=")[1])
+                        max_drones = int(each.split("=")[1])
                     else:
                         raise KeyError(
                             f"'{each.split('=')[0]}' isn't a valid "
                             "metadata for a hub!")
             if not color:
                 color = "none"
+            if start_or_end:
+                max_drones = nb_drones
+            elif max_drones == -1:
+                max_drones = 1
             hub = Hub(name=name, zone=zone, x=int(x), y=int(y),
                       color=color, max_drones=max_drones)
 
@@ -364,11 +366,12 @@ def map_creator(map_file: Path) -> Map:
                     continue
                 key, value = line.split(":")
                 if key == "hub":
-                    hubs.append(hub_factory(value.strip()))
+                    hubs.append(hub_factory(value.strip(), nb_drones))
                 elif key == "start_hub":
-                    start_hub: Hub = hub_factory(value.strip(), True)
+                    start_hub: Hub = hub_factory(
+                        value.strip(), nb_drones, True)
                 elif key == "end_hub":
-                    end_hub: Hub = hub_factory(value.strip(), True)
+                    end_hub: Hub = hub_factory(value.strip(), nb_drones, True)
                 elif key == "connection":
                     connections.append(
                         connection_factory(value.strip(), start_hub,
