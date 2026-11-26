@@ -260,8 +260,8 @@ def map_creator(map_file: Path) -> Map:
             zone = _zone_adapter.validate_python("normal")
             zone_flag = False
             name, x, y = value.split(" ")[:3]
+            color, max_drones = "", 1
             if value.find("[") != -1:
-                color, max_drones = "", 1
                 values = value[value.find("[") + 1:value.rfind("]")].split(" ")
                 for each in values:
                     if each.startswith("zone"):
@@ -285,6 +285,8 @@ def map_creator(map_file: Path) -> Map:
                         raise KeyError(
                             f"'{each.split('=')[0]}' isn't a valid "
                             "metadata for a hub!")
+            if not color:
+                color = "none"
             hub = Hub(name=name, zone=zone, x=int(x), y=int(y),
                       color=color, max_drones=max_drones)
 
