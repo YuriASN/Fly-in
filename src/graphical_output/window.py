@@ -1,6 +1,6 @@
 import tkinter as tk
 from typing import Tuple, List, TypedDict, Literal, Callable
-from map_parser import Level, Map, Connection
+from map_parser import Level, Map, Connection, Hub
 from pathfinder import get_path
 from colorama import Fore, Style
 from functools import partial
@@ -196,25 +196,25 @@ class Application(tk.Tk):
                 return False
 
         def _put_hub(canvas: tk.Canvas, color: str, letter: str,
-                     x: int, y: int, name: str, drones: int,
-                     zone: str, max_drones: int) -> None:
+                     hub: Hub, x: int, y: int) -> None:
             """
             Places a hub on the canvas using x and y pixel coordinates.
             """
             x += HUB_W
             y += HUB_H
             canvas.create_oval(x, y, x + HUB_W, y + HUB_H, fill=color,
-                               outline=color, tags=[name, "hub"],
+                               outline=color, tags=[hub.name, "hub"],
                                activefill="cyan", activeoutline="blue")
             canvas.create_text(
                 x + HUB_W // 2, y + HUB_H // 2, state="disabled",
-                text=name.capitalize() + "\nDrones: " + str(drones),
+                text=f"{hub.name.capitalize()}\nDrones: {hub.drone_count}",
                 justify="center", offset="center", fill=letter,
-                font=(FONT, FONT_SZ), tags=[name, "text"])
+                font=(FONT, FONT_SZ), tags=[hub.name, "text"])
 
             # Binds hovering data
             self.tooltip.bind(
-                name, lambda: f"Max drones: {max_drones}\nZone: {zone}")
+                hub.name, lambda: f"Max drones: {hub.max_drones}\nZone: "
+                                  f"{hub.zone}\nColor: {hub.color}")
 
         def _put_conn(canvas: tk.Canvas, conn: Connection) -> None:
             """
@@ -324,10 +324,8 @@ class Application(tk.Tk):
                 for hub in [*map.hubs, map.start_hub, map.end_hub]:
                     letter = "white" if hub.color == "black" else "black"
                     color = hub.color if _color_check(hub.color) else "white"
-                    _put_hub(map_canvas, color, letter,
-                             hub.x * CELL_W + MARGIN, hub.y * CELL_H + MARGIN,
-                             hub.name, len(hub.drones_in),
-                             hub.zone, hub.max_drones)
+                    _put_hub(map_canvas, color, letter, hub,
+                             hub.x * CELL_W + MARGIN, hub.y * CELL_H + MARGIN)
 
                 # Set scroll for big maps
                 self.scroll_y = tk.Scrollbar(
