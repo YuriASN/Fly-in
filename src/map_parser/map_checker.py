@@ -254,13 +254,13 @@ class Map(BaseModel):
 
 
 def map_creator(map_file: Path) -> Map:
-    def hub_factory(value: str) -> Hub:
+    def hub_factory(value: str, start_or_end: bool = False) -> Hub:
         try:
             _zone_adapter: TypeAdapter[Zones] = TypeAdapter(Zones)
             zone = _zone_adapter.validate_python("normal")
             zone_flag = False
             name, x, y = value.split(" ")[:3]
-            color, max_drones = "", 1
+            color, max_drones = "", -1
             if value.find("[") != -1:
                 values = value[value.find("[") + 1:value.rfind("]")].split(" ")
                 for each in values:
@@ -277,10 +277,13 @@ def map_creator(map_file: Path) -> Map:
                                 f"On hub '{name}' color is duplicated!")
                         color = each.split("=")[1]
                     elif each.startswith("max_drones"):
-                        if max_drones != 1:
+                        if max_drones != -1:
                             raise DuplicatedError(
                                 f"On hub '{name}' max_drones is duplicated!")
-                        max_drones = int(each.split("=")[1])
+                        if start_or_end:
+                            max_drones = nb_drones
+                        else:
+                            max_drones = int(each.split("=")[1])
                     else:
                         raise KeyError(
                             f"'{each.split('=')[0]}' isn't a valid "
@@ -335,6 +338,24 @@ def map_creator(map_file: Path) -> Map:
         connections: List[Connection] = []
         drones: List[Drone] = []
         with map_file.open("r") as file:
+            # Check if first line is nb_drones
+            line = file.readline()
+            while line.strip().startswith("#") or line.isspace():
+                line = file.readline()
+            key, value = line.split(":")
+            if key == "nb_drones":
+                nb_drones = int(value)
+                if nb_drones < 1:
+                    raise ValueError(
+                        f"Number of drones '{nb_drones}'"
+                        "isn't greater than 0!"
+                    )
+                for _ in range(nb_drones):
+                    drones.append(Drone())
+            else:
+                raise ValueError(f"First key '{key}' should be 'nb_drones'")
+
+            # Retreives the rest of the data
             while True:
                 line = file.readline()
                 if not line:
@@ -345,31 +366,21 @@ def map_creator(map_file: Path) -> Map:
                 if key == "hub":
                     hubs.append(hub_factory(value.strip()))
                 elif key == "start_hub":
-                    start_hub: Hub = hub_factory(value.strip())
+                    start_hub: Hub = hub_factory(value.strip(), True)
                 elif key == "end_hub":
-                    end_hub: Hub = hub_factory(value.strip())
+                    end_hub: Hub = hub_factory(value.strip(), True)
                 elif key == "connection":
                     connections.append(
                         connection_factory(value.strip(), start_hub,
                                            end_hub, hubs))
                 elif key == "nb_drones":
-                    if drones:
-                        raise DuplicatedError(
-                            "Variable 'nb_drones' is duplicated!")
-                    nb_drones = int(value)
-                    if nb_drones < 1:
-                        raise ValueError(
-                            f"Number of drones '{nb_drones}'"
-                            "isn't greater than 0!"
-                        )
-                    for _ in range(int(value)):
-                        drones.append(Drone())
+                    raise DuplicatedError("Key 'nb_drones' is duplicated")
+                else:
+                    raise KeyError(f"{key} isn't a valid input")
         name = map_file.name[map_file.name.find("_") + 1:]
         name = name[:name.rfind(".")].replace("_", " ").title()
         start_hub.drones_in = drones
         start_hub.drone_count = len(drones)
-        start_hub.max_drones = nb_drones
-        end_hub.max_drones = nb_drones
         map = Map(name=name, level=map_file.parent.name,
                   start_hub=start_hub, end_hub=end_hub,
                   hubs=hubs, connections=connections, total_drones=nb_drones)
