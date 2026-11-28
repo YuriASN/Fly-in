@@ -1,5 +1,6 @@
+from __future__ import annotations
 import tkinter as tk
-from typing import Tuple, List, TypedDict, Literal, Callable
+from typing import Tuple, List, TypedDict, Literal, Callable, Dict
 from map_parser import Level, Map, Connection, Hub
 from pathfinder import get_path
 from colorama import Fore, Style
@@ -9,8 +10,7 @@ import traceback
 
 C_RED = Fore.RED
 C_CLEAR = Style.RESET_ALL
-FONT = "Arial"
-FONT_SZ = 10
+MAINFONT = ("Arial", 10)
 
 
 class LevelData(TypedDict):
@@ -36,6 +36,42 @@ def _get_curr_screen_size() -> Tuple[int, int]:
     x_index = geometry.find("x")
     plus_index = geometry.find("+")
     return int(geometry[:x_index]), int(geometry[x_index + 1:plus_index])
+
+
+class Popup:
+    def __init__(self, app: Application, error: str) -> None:
+        """
+        Creates a popup window with the error message and a button to close
+        the popup and go to the homescreen.
+        Agrs:
+            app: The main window where the popup will be displayed.
+            error: The error message to be displayed.
+        """
+        self.app = app
+        app._control_widget(False, False, False)
+        popup = tk.Toplevel(
+            app, class_="Error", name="error")
+        popup_frame = tk.Message(popup, font=MAINFONT, text=error)
+        popup_frame.grid(row=0, column=0, padx=10, pady=10, sticky="n")
+        popup_button = tk.Button(
+            popup, font=MAINFONT, text="Continue", command=self._popup_close)
+        popup_button.grid(row=1, column=0, padx=10, pady=10, sticky="n")
+
+        # Deactivate that map's button
+        if app.map:
+            map_name = app.map.name.lower()
+            bt = app.levels[app.map.level]["frame"].children[map_name]
+            if isinstance(bt, tk.Button):
+                bt.config(state="disabled")
+
+        self.window = popup
+
+    def _popup_close(self) -> None:
+        """
+        Closes the popup window and goes to the home screen of the apllication.
+        """
+        self.window.destroy()
+        self.app._home_loader()
 
 
 class CanvasTooltip:
@@ -209,7 +245,7 @@ class Application(tk.Tk):
                 x + HUB_W // 2, y + HUB_H // 2, state="disabled",
                 text=f"{hub.name.capitalize()}\nDrones: {hub.drone_count}",
                 justify="center", offset="center", fill=letter,
-                font=(FONT, FONT_SZ), tags=[hub.name, "text"])
+                font=MAINFONT, tags=[hub.name, "text"])
 
             # Binds hovering data
             self.tooltip.bind(
@@ -272,7 +308,7 @@ class Application(tk.Tk):
             canvas.create_text(text_x + x1 + (x2 - x1) // 2,
                                text_y + y1 + (y2 - y1) // 2,
                                tags=[tag, "text"],
-                               font=(FONT, FONT_SZ), activefill="red",
+                               font=MAINFONT, activefill="red",
                                text=str(len(conn.drones_in)), justify=justf)
 
             # Bind tags of line and text to change both colors when hovering
@@ -296,13 +332,14 @@ class Application(tk.Tk):
         try:
             if not self.map:  # Creates the frames hubs and everything
                 self.map = map.model_copy(deep=True)
+                self.map_frame = tk.LabelFrame(
+                    self, text=map.name, labelanchor="nw",
+                    font=MAINFONT, name=map.name.lower())
+
                 self.map.paths = get_path(
                     self.map.start_hub, self.map.end_hub.name, [], [])
 
                 self._clear_grid(row=1)
-                self.map_frame = tk.LabelFrame(
-                    self, text=map.name, labelanchor="nw",
-                    font=(FONT, FONT_SZ), name=map.name.lower())
                 full_w = map.grid_size.x * CELL_W + MARGIN * 2
                 full_h = map.grid_size.y * CELL_H + MARGIN * 2
 
@@ -355,6 +392,12 @@ class Application(tk.Tk):
                 self.scroll_x.grid(row=1, column=0, sticky="ew")
                 # Activate home button
                 self.home_button.configure(state="normal")
+
+                # If no path can be found
+                if not len(self.map.paths):
+                    Popup(self,
+                          f"Map '{self.map.name}' doesn't have a valid path!")
+                    self.update_idletasks()
             elif self.map_canvas:  # Just update the values of the texts
                 for conn in map.connections:
                     itens = self.map_canvas.find_withtag("_".join(conn.names))
@@ -396,21 +439,22 @@ class Application(tk.Tk):
         Saves the whole level grid for future use
         """
         try:
-            self.levels: List[LevelData] = []
+            self.levels: Dict[str, LevelData] = {}
             for level in levels:
                 new_lf = tk.LabelFrame(self, labelanchor="nw", text=level.name,
                                        padx=6, pady=6, name=level.name.lower())
                 maps_buttoms: List[tk.Button] = []
                 for map in level.maps:
                     maps_buttoms.append(
-                        tk.Button(new_lf, text=map.name, padx=6, pady=6,
+                        tk.Button(new_lf, text=map.name, name=map.name.lower(),
+                                  padx=6, pady=6,
                                   command=partial(self._map_put, map)
                                   )
                                   )
-                self.levels.append({
+                self.levels[level.name] = {
                     "frame": new_lf,
                     "maps": maps_buttoms
-                })
+                }
         except Exception as err:
             raise Exception(f"{C_RED}Getting Levels frame and maps buttons: "
                             f"{err}{C_CLEAR}\n\n{traceback.format_exc()}")
@@ -430,7 +474,7 @@ class Application(tk.Tk):
                 self.playing = False
 
             self._clear_grid()
-            for i, each in enumerate(self.levels):
+            for i, each in enumerate(self.levels.values()):
                 for j, buttom in enumerate(each["maps"]):
                     buttom.grid(column=0, row=j)
                 each["frame"].grid(row=1, column=i)
@@ -443,13 +487,13 @@ class Application(tk.Tk):
         def _quit_widget(self) -> None:
             quit_button = tk.Button(
                 self.menu_frame, text="Quit", padx=6, pady=6,
-                font=(FONT, FONT_SZ), command=self.quit)
+                font=MAINFONT, command=self.quit)
             quit_button.grid(row=0, column=1)
 
         def _home_widget(self) -> tk.Button:
             home_button = tk.Button(
                 self.menu_frame, text="Home", padx=6, pady=6,
-                font=(FONT, FONT_SZ), command=self._home_loader,
+                font=MAINFONT, command=self._home_loader,
                 state="disabled")
             home_button.grid(row=0, column=0)
 
@@ -458,7 +502,7 @@ class Application(tk.Tk):
         try:
             self.menu_frame = tk.LabelFrame(
                 self, labelanchor="nw", text="Menu", padx=6, pady=6,
-                font=(FONT, FONT_SZ), name="menu")
+                font=MAINFONT, name="menu")
             self.home_button = _home_widget(self)
             _quit_widget(self)
             self.menu_frame.grid(row=0, column=0, sticky="NW")
@@ -475,7 +519,7 @@ class Application(tk.Tk):
         if turn is None:
             self._turn_display = tk.LabelFrame(
                 self, text="Turn", padx=6, pady=6,
-                font=(FONT, FONT_SZ), name="turn", labelanchor="n")
+                font=MAINFONT, name="turn", labelanchor="n")
             self._turn_counter = tk.Label(
                 self._turn_display, anchor="center", padx=6, pady=6,
                 relief="raised", text="0")
@@ -510,23 +554,23 @@ class Application(tk.Tk):
         if all(each is None for each in [forward, backward, play, turn]):
             self.control_frame = tk.LabelFrame(self, labelanchor="nw",
                                                text="Controls", padx=6, pady=6,
-                                               font=(FONT, FONT_SZ),
+                                               font=MAINFONT,
                                                name="control")
             self.backward_button = tk.Button(
                 self.control_frame, text="Prev.", padx=6, pady=6,
-                font=(FONT, FONT_SZ), state="disabled",
+                font=MAINFONT, state="disabled",
                 command=self._move_backwards)
             self.backward_button.grid(row=0, column=0)
 
             self.play_button = tk.Button(
                 self.control_frame, text="Play", padx=6, pady=6,
-                font=(FONT, FONT_SZ), width=5,
+                font=MAINFONT, width=5,
                 command=self._play_pause)
             self.play_button.grid(row=0, column=1)
 
             self.forward_button = tk.Button(
                 self.control_frame, text="Next", padx=6, pady=6,
-                font=(FONT, FONT_SZ), command=self._move_forward)
+                font=MAINFONT, command=self._move_forward)
             self.forward_button.grid(row=0, column=2)
 
         if isinstance(forward, bool):
