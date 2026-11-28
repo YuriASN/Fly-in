@@ -349,7 +349,7 @@ def map_creator(map_file: Path) -> Map:
                 nb_drones = int(value)
                 if nb_drones < 1:
                     raise ValueError(
-                        f"Number of drones '{nb_drones}'"
+                        f"Number of drones '{nb_drones}' "
                         "isn't greater than 0!"
                     )
                 for _ in range(nb_drones):
@@ -380,8 +380,8 @@ def map_creator(map_file: Path) -> Map:
                     raise DuplicatedError("Key 'nb_drones' is duplicated")
                 else:
                     raise KeyError(f"{key} isn't a valid input")
-        name = map_file.name[map_file.name.find("_") + 1:]
-        name = name[:name.rfind(".")].replace("_", " ").title()
+        name = map_file.name[:map_file.name.rfind(".")]
+        name = name.replace("_", " ").title()
         start_hub.drones_in = drones
         start_hub.drone_count = len(drones)
         map = Map(name=name, level=map_file.parent.name,
