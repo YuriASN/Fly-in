@@ -56,9 +56,15 @@ class Drone(BaseModel):
         default=0, description="The turn when it can leave the connection")
     next_hub: Optional["Hub"] = Field(
         default=None, description="Next hub it'll go to, when on a link")
+    location: str = Field(..., description="Name of the drone's location")
+
+    def __init__(self, location: Hub | Connection) -> None:
+        super().__init__(location=location.name)
 
 
 class DroneHandlers(ABC, BaseModel):
+    name: str = Field(
+        ..., description="Name of the hub/connection")
     max_drones: int = Field(
         default=1, ge=0, description="Max of drones it supports")
     drones_in: List[Drone] = Field(
@@ -100,8 +106,6 @@ class DroneHandlers(ABC, BaseModel):
 
 
 class Hub(DroneHandlers):
-    name: str = Field(
-        ..., description="Name of the hub")
     zone: Zones = Field(
         default="normal", description="The type of the zone")
     x: int = Field(
@@ -115,6 +119,13 @@ class Hub(DroneHandlers):
     drones_coming: int = Field(default=0,
                                description="How many drones are on a "
                                "connection ready to come on the next turn.")
+
+    def __init__(self, name: str, x: int, y: int, color: str,
+                 max_drones: int = 1, zone: Zones | None = None) -> None:
+        super().__init__(name=name, x=x, y=y, color=color,
+                         max_drones=max_drones)
+        if zone:
+            self.zone = zone
 
     @model_validator(mode="after")
     def validade_hub(self) -> "Hub":
@@ -139,6 +150,11 @@ class Connection(DroneHandlers):
     hubs: Tuple[Hub, Hub] = Field(
         ..., description="Tuple with the 2 hubs connected")
 
+    def __init__(self, names: List[str], hubs: Tuple[Hub, Hub],
+                 max_drones: int = 1) -> None:
+        super().__init__(name="->".join(names), names=names, hubs=hubs,
+                         max_drones=max_drones)
+
     @model_validator(mode="after")
     def conn_validate(self) -> "Connection":
         # Validate if connection is duplicated
@@ -159,9 +175,14 @@ class Connection(DroneHandlers):
         self.hubs[0].links.append(self)
 
 
+# Rebuild Hub model with Connection
+Hub.model_rebuild()
+
+
 class Map(BaseModel):
     level: str = Field(..., description="Level of the map")
     name: str = Field(..., description="Name of the map")
+    drones: List[Drone] = Field(..., description="All drones on the map")
     start_hub: Hub = Field(..., description="Hub where all the drones start")
     end_hub: Hub = Field(..., description="Goal hub for the drones")
     hubs: List[Hub] = Field(..., description="All the other hubs on the map")
@@ -174,6 +195,16 @@ class Map(BaseModel):
                               description="Total amount of drones on this map")
     paths: List = Field(
         default=[], description="All the available paths on the map")
+
+    def __init__(self, name: str, level: str, nb_drones: int,
+                 start_hub: Hub, end_hub: Hub, hubs: List[Hub],
+                 connections: List[Connection]) -> None:
+        super().__init__(name=name, level=level, hubs=hubs,
+                         total_drones=nb_drones, connections=connections,
+                         start_hub=start_hub, end_hub=end_hub,
+                         drones=[Drone(start_hub) for _ in range(nb_drones)])
+        self.start_hub.drones_in = self.drones
+        self.start_hub.drone_count = nb_drones
 
     @model_validator(mode="after")
     def validate_map(self) -> "Map":
@@ -292,8 +323,7 @@ def map_creator(map_file: Path) -> Map:
                 max_drones = nb_drones
             elif max_drones == -1:
                 max_drones = 1
-            hub = Hub(name=name, zone=zone, x=int(x), y=int(y),
-                      color=color, max_drones=max_drones)
+            hub = Hub(name, int(x), int(y), color, max_drones, zone)
 
         except (ValidationError, DuplicatedError) as err:
             raise Exception(f"Error validating hub: {err}")
@@ -325,8 +355,7 @@ def map_creator(map_file: Path) -> Map:
                 raise ValueError(f"hub '{points[0]}' doesn't exist.")
             if not hub2:
                 raise ValueError(f"hub '{points[1]}' doesn't exist.")
-            conn = Connection(names=value.split("-"),
-                              hubs=(hub1, hub2), max_drones=max_drones)
+            conn = Connection(value.split("-"), (hub1, hub2), max_drones)
             conn.add_to_hub()
 
         except (ValidationError, DuplicatedError) as err:
@@ -338,7 +367,6 @@ def map_creator(map_file: Path) -> Map:
     try:
         hubs: List[Hub] = []
         connections: List[Connection] = []
-        drones: List[Drone] = []
         with map_file.open("r") as file:
             # Check if first line is nb_drones
             line = file.readline()
@@ -352,8 +380,6 @@ def map_creator(map_file: Path) -> Map:
                         f"Number of drones '{nb_drones}' "
                         "isn't greater than 0!"
                     )
-                for _ in range(nb_drones):
-                    drones.append(Drone())
             else:
                 raise ValueError(f"First key '{key}' should be 'nb_drones'")
 
@@ -382,11 +408,8 @@ def map_creator(map_file: Path) -> Map:
                     raise KeyError(f"{key} isn't a valid input")
         name = map_file.name[:map_file.name.rfind(".")]
         name = name.replace("_", " ").title()
-        start_hub.drones_in = drones
-        start_hub.drone_count = len(drones)
-        map = Map(name=name, level=map_file.parent.name,
-                  start_hub=start_hub, end_hub=end_hub,
-                  hubs=hubs, connections=connections, total_drones=nb_drones)
+        map = Map(name, map_file.parent.name, nb_drones,
+                  start_hub, end_hub, hubs, connections)
 
     except (ValidationError, DuplicatedError) as err:
         raise Exception(
