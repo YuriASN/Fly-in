@@ -22,17 +22,20 @@ def _remove_double(paths: List[Path]) -> List[Path]:
         if not paths:
             return paths
         passed_conns: List[str] = [
-            "_".join(sorted(link.names)) for link in paths[0].links]
+            "_".join(link.names) for link in paths[0].links]
         for path in paths[1:]:
             removed = 0
             for i in range(len(path.links)):
                 if (
-                    "_".join(sorted(path.links[i - removed].names))
+                    "_".join(path.links[i - removed].names)
                     in passed_conns
                 ):
-                    path.hub_names.pop(i - removed + 1)
                     path.links.pop(i - removed)
                     removed += 1
+            # Update the hub names
+            path.hub_names = [path.links[0].hubs[0].name]
+            for link in path.links:
+                path.hub_names.append(link.hubs[1].name)
 
         return paths
     except Exception as err:
@@ -58,7 +61,6 @@ def order_paths(paths: List[Path]) -> List[Path]:
             Path.model_validate(row)
             for row in df["path"]
         ]
-
         sorted_list = _remove_double(sorted_list)
         return sorted_list
 
