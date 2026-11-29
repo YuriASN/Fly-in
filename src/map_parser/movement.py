@@ -57,19 +57,37 @@ def step_forward(map: Map) -> Map:
     Do a turn on the drones movement
     """
     try:
+        #restricted not working on the challenger
         turn = map.turn
         main_path = map.paths[0]
+        main_names = [main_path.links[0].names[0]]
+        for conn in main_path.links:
+            main_names.append(conn.names[1])
+        # Name of hubs on secondary paths
         other_hubs = []
         for path in map.paths[1:]:
             other_hubs += path.hub_names
         conns = reversed(main_path.links)
         for conn in conns:
+            # Decides if uses prev or next hub to compare names
             _run_conn_changes(conn, turn)
             # If the 1st hub has another path, runs the other paths
-            if conn.hubs[0].name in other_hubs:
+            if any(name in other_hubs for name in conn.names):
+                print("  conn hubs name is on a secondary path")
                 for other in map.paths[1:]:
-                    for other_conn in reversed(other.links):
-                        _run_conn_changes(other_conn, turn)
+                    i = len(other.links) - 1
+                    start_flag = False
+                    while i >= 0:
+                        # If the next hub of main is other's next hub, start
+                        if any(name in other.links[i].names
+                               for name in conn.names):
+                            start_flag = True
+                        elif other.links[i].names[0] in main_names:
+                            start_flag = False
+                        if start_flag:
+                            # If the prev hub of main is other's prev hub, stop
+                            _run_conn_changes(other.links[i], turn)
+                        i -= 1
 
         map.turn += 1
         return map
