@@ -19,6 +19,8 @@ def _remove_double(paths: List[Path]) -> List[Path]:
     on the hubs that already changed.
     """
     try:
+        if not paths:
+            return paths
         passed_conns: List[str] = [
             "_".join(sorted(link.names)) for link in paths[0].links]
         for path in paths[1:]:
@@ -28,6 +30,7 @@ def _remove_double(paths: List[Path]) -> List[Path]:
                     "_".join(sorted(path.links[i - removed].names))
                     in passed_conns
                 ):
+                    path.hub_names.pop(i - removed + 1)
                     path.links.pop(i - removed)
                     removed += 1
 
