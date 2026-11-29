@@ -73,7 +73,6 @@ def step_forward(map: Map) -> Map:
             _run_conn_changes(conn, turn)
             # If the 1st hub has another path, runs the other paths
             if any(name in other_hubs for name in conn.names):
-                print("  conn hubs name is on a secondary path")
                 for other in map.paths[1:]:
                     i = len(other.links) - 1
                     start_flag = False
