@@ -7,7 +7,7 @@ def _run_conn_changes(conn: Connection, turn: int) -> None:
     """
     prev_hub, next_hub = conn.hubs[0], conn.hubs[1]
     # If drones in connection (next_hub is restricted).
-    if conn.drone_count:
+    if conn.hubs[1].zone == "restricted":
         pop_count = 0
         # Move from connection to next_hub.
         for i in range(conn.drone_count):
