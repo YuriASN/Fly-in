@@ -57,9 +57,10 @@ class Drone(BaseModel):
     next_hub: Optional["Hub"] = Field(
         default=None, description="Next hub it'll go to, when on a link")
     location: str = Field(..., description="Name of the drone's location")
+    id: int = Field(..., description="Id number of the drone")
 
-    def __init__(self, location: Hub | Connection) -> None:
-        super().__init__(location=location.name)
+    def __init__(self, location: Hub | Connection, id: int) -> None:
+        super().__init__(location=location.name, id=id)
 
 
 class DroneHandlers(ABC, BaseModel):
@@ -72,20 +73,19 @@ class DroneHandlers(ABC, BaseModel):
     drone_count: int = Field(
         default=0, description="The amount of drones on it")
 
-    def put_drone(self, drone: Drone, turn: int) -> None:
+    def put_drone(self, drone: Drone, turn: int) -> str:
         """
         Add a drone to the drones_in list and increase the drone count.
+        Returning the Drone movement (drone id and location it got to)
         """
+        if self.max_drones == self.drones_in:
+            raise ValueError(f"{self.name} is already full!")
         try:
-            # If drone is going to the connection, it has to wait 2 turns
-            if isinstance(self, Connection):
-                drone.move_turn = turn + 2
-            # If is going to hub, only wait one turn
-            else:
-                drone.move_turn = turn + 1
-
+            drone.move_turn = turn + 1
             self.drones_in.append(drone)
             self.drone_count += 1
+
+            return f"D{drone.id}-{self.name}"
         except Exception as err:
             raise Exception(f"Putting drone at '{type(self)}':\n\t{err}")
 
@@ -116,9 +116,9 @@ class Hub(DroneHandlers):
         ..., description="Color to representate the hub")
     links: List["Connection"] = Field(
         default=[], description="The connections this Hub has outgoing")
-    drones_coming: int = Field(default=0,
-                               description="How many drones are on a "
-                               "connection ready to come on the next turn.")
+    incoming: int = Field(default=0,
+                          description="How many drones are on a "
+                          "connection ready to come on the next turn.")
 
     def __init__(self, name: str, x: int, y: int, color: str,
                  max_drones: int = 1, zone: Zones | None = None) -> None:
@@ -202,7 +202,8 @@ class Map(BaseModel):
         super().__init__(name=name, level=level, hubs=hubs,
                          total_drones=nb_drones, connections=connections,
                          start_hub=start_hub, end_hub=end_hub,
-                         drones=[Drone(start_hub) for _ in range(nb_drones)])
+                         drones=[
+                             Drone(start_hub, i) for i in range(nb_drones)])
         self.start_hub.drones_in = self.drones
         self.start_hub.drone_count = nb_drones
 
