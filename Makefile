@@ -16,8 +16,8 @@ lint:
 	-uv run flake8 $(EXCLUDES) .
 	-uv run mypy --warn-return-any --warn-unused-ignores \
 	--ignore-missing-imports --disallow-untyped-defs --check-untyped-defs \
-	$(EXCLUDES) *.py
+	$(EXCLUDES) .
 
 lint-strict:
 	-uv run flake8 $(EXCLUDES) .
-	-uv run mypy --strict $(EXCLUDES) *.py
+	-uv run mypy --strict $(EXCLUDES) .
