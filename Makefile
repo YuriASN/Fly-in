@@ -4,7 +4,7 @@ install:
 	uv sync
 
 run:
-	uv run pyhton3 main.py
+	uv run python3 main.py
 
 debug:
 
