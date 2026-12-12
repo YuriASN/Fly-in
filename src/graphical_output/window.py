@@ -1,11 +1,12 @@
 from __future__ import annotations
 import tkinter as tk
-from typing import Tuple, List, TypedDict, Literal, Callable, Dict
-from map_parser import Level, Map, Connection, Hub
+from typing import Tuple, List, TypedDict, Literal, Dict
+from map_parser import Level, Map, Connection, Hub, get_maps, map_creator
 from pathfinder import get_path
 from colorama import Fore, Style
 from functools import partial
 import traceback
+from . import popup, tooltip
 
 
 C_RED = Fore.RED
@@ -38,89 +39,15 @@ def _get_curr_screen_size() -> Tuple[int, int]:
     return int(geometry[:x_index]), int(geometry[x_index + 1:plus_index])
 
 
-class Popup:
-    def __init__(self, app: Application, error: str) -> None:
-        """
-        Creates a popup window with the error message and a button to close
-        the popup and go to the homescreen.
-        Agrs:
-            app: The main window where the popup will be displayed.
-            error: The error message to be displayed.
-        """
-        self.app = app
-        app._control_widget(False, False, False)
-        popup = tk.Toplevel(
-            app, class_="Error", name="error")
-        popup_frame = tk.Message(popup, font=MAINFONT, text=error)
-        popup_frame.grid(row=0, column=0, padx=10, pady=10, sticky="n")
-        popup_button = tk.Button(
-            popup, font=MAINFONT, text="Continue", command=self._popup_close)
-        popup_button.grid(row=1, column=0, padx=10, pady=10, sticky="n")
-
-        # Deactivate that map's button
-        if app.map:
-            map_name = app.map.name.lower()
-            bt = app.levels[app.map.level]["frame"].children[map_name]
-            if isinstance(bt, tk.Button):
-                bt.config(state="disabled")
-
-        self.window = popup
-
-    def _popup_close(self) -> None:
-        """
-        Closes the popup window and goes to the home screen of the apllication.
-        """
-        self.window.destroy()
-        self.app._home_loader()
-
-
-class CanvasTooltip:
-    """Shows a tooltip (pop_up) window next to the cursor
-    when hovering canvas tags."""
-
-    def __init__(self, canvas: tk.Canvas) -> None:
-        self.canvas = canvas
-        self.tip: tk.Toplevel | None = None
-        self.label: tk.Label | None = None
-
-    def bind(self, tag: str, text_fn: Callable[[], str]) -> None:
-        """text_fn is called on every hover, so the info is always current."""
-        self.canvas.tag_bind(tag, "<Enter>",
-                             lambda e: self._show(e, text_fn()), add="+")
-        self.canvas.tag_bind(tag, "<Motion>", self._move, add="+")
-        self.canvas.tag_bind(tag, "<Leave>", self._hide, add="+")
-
-    def _show(self, event: tk.Event, text: str) -> None:
-        """
-        Shows the tooltip info
-        """
-        self._hide(None)
-        self.tip = tk.Toplevel(self.canvas)
-        self.tip.wm_overrideredirect(True)
-        self.label = tk.Label(self.tip, text=text, justify="left",
-                              background="lightyellow", relief="solid",
-                              borderwidth=1, padx=4, pady=2)
-        self.label.pack()
-        self._move(event)
-
-    def _move(self, event: tk.Event) -> None:
-        """
-        Move the tooltip following the cursor
-        """
-        if self.tip:
-            self.tip.wm_geometry(f"+{event.x_root + 15}+{event.y_root + 15}")
-
-    def _hide(self, _event: tk.Event | None) -> None:
-        """
-        Removes the tooltip
-        """
-        if self.tip:
-            self.tip.destroy()
-            self.tip = None
-
-
 class Application(tk.Tk):
-    def __init__(self, levels: List[Level]) -> None:
+    def __init__(self, root_folder: str) -> None:
+        """
+        Starts the application receiving the name of the directory where the
+        maps are.
+
+        Args:
+            root_folder: Root directory for all the maps
+        """
         try:
             self.screen_x, self.screen_y = _get_curr_screen_size()
             tk.Tk.__init__(self, className="Fly-In")
@@ -141,8 +68,9 @@ class Application(tk.Tk):
         self.scroll_y: tk.Scrollbar | None = None
         self.playing: bool = False
         self.speed = 700
+        self.root = root_folder
         self._menu_widget()
-        self._get_levels_grid(levels)
+        self._get_levels_grid(get_maps(root_folder))
         self._control_widget()
         self._turn_widget()
         self._home_loader()
@@ -168,7 +96,7 @@ class Application(tk.Tk):
         if self.playing is True and from_play is False:
             self.playing = False
 
-        self._map_put(self.map)
+        self._map_put(self.map.file)
 
     def _move_backwards(self) -> None:
         if not self.map:
@@ -185,7 +113,7 @@ class Application(tk.Tk):
         # Stop the play if Prev. is hit during it's execution
         if self.playing:
             self.playing = False
-        self._map_put(self.map)
+        self._map_put(self.map.file)
 
     def _play_pause(self, loop_call: bool = False) -> None:
         def _stop_play() -> None:
@@ -219,7 +147,7 @@ class Application(tk.Tk):
         except Exception as err:
             raise Exception(f"While playing: {err}")
 
-    def _map_put(self, map: Map) -> None:
+    def _map_put(self, map_raw: str) -> None:
         CELL_W, CELL_H, MARGIN = 240, 120, 60
         HUB_RELATION = 1.7
         HUB_W, HUB_H = int(CELL_W // HUB_RELATION), int(CELL_H // HUB_RELATION)
@@ -329,19 +257,21 @@ class Application(tk.Tk):
             self.tooltip.bind(
                 tag, lambda: f"{conn.names[0].capitalize()} -> "
                 f"{conn.names[1].capitalize()}\nMax drones: {conn.max_drones}")
+
         try:
             if not self.map:  # Creates the frames hubs and everything
-                self.map = map.model_copy(deep=True)
+                self.map = map_creator(map_raw, self.root)
+                print(f"Map: {self.map.name}")
                 self.map_frame = tk.LabelFrame(
-                    self, text=map.name, labelanchor="nw",
-                    font=MAINFONT, name=map.name.lower())
+                    self, text=self.map.name, labelanchor="nw",
+                    font=MAINFONT, name=self.map.name.lower())
 
                 self.map.paths = get_path(
                     self.map.start_hub, self.map.end_hub.name, [], [])
 
                 self._clear_grid(row=1)
-                full_w = map.grid_size.x * CELL_W + MARGIN * 2
-                full_h = map.grid_size.y * CELL_H + MARGIN * 2
+                full_w = self.map.grid_size.x * CELL_W + MARGIN * 2
+                full_h = self.map.grid_size.y * CELL_H + MARGIN * 2
 
                 # Cap the *visible* size to a portion of the screen
                 max_w = int(self.winfo_screenwidth() * 0.9)
@@ -353,12 +283,14 @@ class Application(tk.Tk):
                                        highlightthickness=0)
                 self.map_canvas = map_canvas
                 # Hoovering data tooltip
-                self.tooltip = CanvasTooltip(self.map_canvas)
+                self.tooltip = tooltip.CanvasTooltip(self.map_canvas)
 
-                for conn in map.connections:
+                for conn in self.map.connections:
                     _put_conn(map_canvas, conn)
 
-                for hub in [*map.hubs, map.start_hub, map.end_hub]:
+                for hub in (
+                    [*self.map.hubs, self.map.start_hub, self.map.end_hub]
+                ):
                     letter = "white" if hub.color == "black" else "black"
                     color = hub.color if _color_check(hub.color) else "white"
                     _put_hub(map_canvas, color, letter, hub,
@@ -395,11 +327,12 @@ class Application(tk.Tk):
 
                 # If no path can be found
                 if not len(self.map.paths):
-                    Popup(self,
-                          f"Map '{self.map.name}' doesn't have a valid path!")
+                    popup.Popup(
+                        self,
+                        f"Map '{self.map.name}' doesn't have a valid path!")
                     self.update_idletasks()
             elif self.map_canvas:  # Just update the values of the texts
-                for conn in map.connections:
+                for conn in self.map.connections:
                     itens = self.map_canvas.find_withtag("_".join(conn.names))
                     for item in itens:
                         if "text" in self.map_canvas.itemcget(item, "tags"):
@@ -430,9 +363,7 @@ class Application(tk.Tk):
             self.update_idletasks()
 
         except Exception as err:
-            print(f"{C_RED}While putting map '{map.name}': {err}"
-                  f"{C_CLEAR}\n\n{traceback.format_exc()}")
-            self._home_loader()
+            popup.Popup(self, f"Putting map: {err}")
 
     def _get_levels_grid(self, levels: List[Level]) -> None:
         """
@@ -444,11 +375,11 @@ class Application(tk.Tk):
                 new_lf = tk.LabelFrame(self, labelanchor="nw", text=level.name,
                                        padx=6, pady=6, name=level.name.lower())
                 maps_buttoms: List[tk.Button] = []
-                for map in level.maps:
+                for map_raw, map in level.maps.items():
                     maps_buttoms.append(
-                        tk.Button(new_lf, text=map.name, name=map.name.lower(),
+                        tk.Button(new_lf, text=map, name=map.lower(),
                                   padx=6, pady=6,
-                                  command=partial(self._map_put, map)
+                                  command=partial(self._map_put, map_raw)
                                   )
                                   )
                 self.levels[level.name] = {
@@ -463,6 +394,7 @@ class Application(tk.Tk):
         "Goes to the map choosing screen"
         try:
             if self.map_frame:
+                print()
                 self.home_button.configure(state="disabled")
                 self.map_frame.destroy()
                 self.map_canvas = None
@@ -484,13 +416,13 @@ class Application(tk.Tk):
                             f"{C_CLEAR}\n\n{traceback.format_exc()}")
 
     def _menu_widget(self) -> None:
-        def _quit_widget(self) -> None:
+        def _quit_widget(self: Application) -> None:
             quit_button = tk.Button(
                 self.menu_frame, text="Quit", padx=6, pady=6,
                 font=MAINFONT, command=self.quit)
             quit_button.grid(row=0, column=1)
 
-        def _home_widget(self) -> tk.Button:
+        def _home_widget(self: Application) -> tk.Button:
             home_button = tk.Button(
                 self.menu_frame, text="Home", padx=6, pady=6,
                 font=MAINFONT, command=self._home_loader,
@@ -513,7 +445,7 @@ class Application(tk.Tk):
 
     def _turn_widget(self, turn: int | None = None) -> None:
 
-        def _turn_update(self, turn: int) -> None:
+        def _turn_update(self: Application, turn: int) -> None:
             self._turn_counter.configure(text=f"{turn}")
 
         if turn is None:

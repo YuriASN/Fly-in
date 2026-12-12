@@ -1,5 +1,5 @@
-from .get_map import get_maps, Level
-from .map_checker import Drone, Hub, Connection, Map
+from .get_maps import get_maps, Level
+from .map_checker import Drone, Hub, Connection, Map, map_creator
 from .movement import step_forward
 
 __all__ = [
@@ -8,6 +8,7 @@ __all__ = [
     "Hub",
     "Connection",
     "Map",
+    "map_creator",
     "Level",
     "step_forward"
 ]

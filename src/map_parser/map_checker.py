@@ -182,6 +182,7 @@ Hub.model_rebuild()
 class Map(BaseModel):
     level: str = Field(..., description="Level of the map")
     name: str = Field(..., description="Name of the map")
+    file: str = Field(..., description="File location of the map")
     drones: List[Drone] = Field(..., description="All drones on the map")
     start_hub: Hub = Field(..., description="Hub where all the drones start")
     end_hub: Hub = Field(..., description="Goal hub for the drones")
@@ -196,16 +197,17 @@ class Map(BaseModel):
     paths: List = Field(
         default=[], description="All the available paths on the map")
 
-    def __init__(self, name: str, level: str, nb_drones: int,
+    def __init__(self, name: str, file: str, level: str, nb_drones: int,
                  start_hub: Hub, end_hub: Hub, hubs: List[Hub],
                  connections: List[Connection]) -> None:
-        super().__init__(name=name, level=level, hubs=hubs,
+        super().__init__(name=name, file=file, level=level, hubs=hubs,
                          total_drones=nb_drones, connections=connections,
                          start_hub=start_hub, end_hub=end_hub,
                          drones=[
                              Drone(start_hub, i) for i in range(nb_drones)])
         self.start_hub.drones_in = self.drones
         self.start_hub.drone_count = nb_drones
+        self._fix_coordinates()
 
     @model_validator(mode="after")
     def validate_map(self) -> "Map":
@@ -222,6 +224,33 @@ class Map(BaseModel):
             raise DuplicatedError(f"The {duplicates} are duplicated hubs!")
 
         return self
+
+    def _fix_coordinates(self) -> None:
+        """
+        Fix the coordinates of all the maps removing the negative numbers.
+        On each map, it finds the lowest negative x and y in a hub,
+        and add it's value to all hubs coordinations.
+        """
+        try:
+            x = min(self.start_hub.x, self.end_hub.x)
+            y = min(self.start_hub.y, self.end_hub.y)
+            max_x, max_y = 0, 0
+            for hub in [*self.hubs, self.start_hub, self.end_hub]:
+                x = min(hub.x, x)
+                y = min(hub.y, y)
+                max_x = max(hub.x, max_x)
+                max_y = max(hub.y, max_y)
+            if x or y:
+                for hub in [*self.hubs, self.start_hub, self.end_hub]:
+                    hub.x = hub.x + (x * -1)
+                    hub.y = hub.y + (y * -1)
+                max_x = max_x + (x * -1)
+                max_y = max_y + (y * -1)
+            self.grid_size.x = max_x + 1
+            self.grid_size.y = max_y + 1
+
+        except Exception as err:
+            raise Exception(f"Fixing coordinates: {err}") from err
 
     def move(self, go_turn: int) -> None:
         """
@@ -285,7 +314,7 @@ class Map(BaseModel):
             raise Exception(f"Moving the map: {err}")
 
 
-def map_creator(map_file: Path) -> Map:
+def map_creator(map_name: str, root: str) -> Map:
     def hub_factory(value: str, nb_drones: int,
                     start_or_end: bool = False) -> Hub:
         try:
@@ -365,6 +394,11 @@ def map_creator(map_file: Path) -> Map:
             raise Exception(f"Getting data for a connection: {err}")
         return conn
 
+    files = Path(root).rglob(map_name)
+    map_file = next(files, None)
+    if not map_file:
+        raise FileNotFoundError(f"'{map_name}' isn't a valid file.")
+
     try:
         hubs: List[Hub] = []
         connections: List[Connection] = []
@@ -409,7 +443,7 @@ def map_creator(map_file: Path) -> Map:
                     raise KeyError(f"{key} isn't a valid input")
         name = map_file.name[:map_file.name.rfind(".")]
         name = name.replace("_", " ").title()
-        map = Map(name, map_file.parent.name, nb_drones,
+        map = Map(name, map_file.name, map_file.parent.name, nb_drones,
                   start_hub, end_hub, hubs, connections)
 
     except (ValidationError, DuplicatedError) as err:

@@ -1,6 +1,6 @@
 #! .venv/bin python3.10
 
-from .get_map import get_maps
+from .get_maps import get_maps
 
 if __name__ == "__main__":
     try:
