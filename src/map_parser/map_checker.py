@@ -79,7 +79,7 @@ class DroneHandlers(ABC, BaseModel):
     def put_drone(self, drone: Drone, turn: int) -> str:
         """
         Add a drone to the drones_in list and increase the drone count.
-        Returning the Drone movement (drone id and location it got to)
+        Returning the Drone movement (drone id and location it got to).
         """
         if self.max_drones == self.drones_in:
             raise ValueError(f"{self.name} is already full!")
@@ -129,6 +129,18 @@ class Hub(DroneHandlers):
                          max_drones=max_drones)
         if zone:
             self.zone = zone
+
+    def put_drone(self, drone: Drone, turn: int) -> str:
+        """
+        Add a drone to the drones_in list and increase the drone count.
+        Returning the Drone movement (drone id and location it got to)
+        with color if available on Fore.
+        """
+        base = super().put_drone(drone, turn)
+        color = getattr(Fore, self.color.upper(), None)
+        if type(color) is str:
+            base = f"{color}{base}{Style.RESET_ALL}"
+        return base
 
     @model_validator(mode="after")
     def validade_hub(self) -> "Hub":
@@ -209,7 +221,8 @@ class Map(BaseModel):
                          total_drones=nb_drones, connections=connections,
                          start_hub=start_hub, end_hub=end_hub,
                          drones=[
-                             Drone(start_hub, i) for i in range(nb_drones)])
+                             Drone(start_hub, i + 1)
+                             for i in range(nb_drones)])
         self.start_hub.drones_in = self.drones
         self.start_hub.drone_count = nb_drones
         self._fix_coordinates()
