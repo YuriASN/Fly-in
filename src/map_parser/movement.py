@@ -16,6 +16,7 @@ def _conn_changes(conn: Connection, turn: int) -> List[str]:
     """
     try:
         moves: List[str] = []
+        conn.drones_passed.append(0)
         prev_hub, next_hub = conn.hubs[0], conn.hubs[1]
         if (
             prev_hub.drone_count == 0
@@ -64,11 +65,15 @@ def _conn_changes(conn: Connection, turn: int) -> List[str]:
         elif prev_hub.drone_count:
             pop_count = 0
             for i in range(prev_hub.drone_count):
-                if (next_hub.max_drones > next_hub.drone_count):
+                if (
+                    next_hub.max_drones > next_hub.drone_count
+                    and conn.drones_passed[turn] < conn.max_drones
+                ):
                     try:
                         popped = prev_hub.pop_drone(turn, i - pop_count)
                         if popped:
                             moves.append(next_hub.put_drone(popped, turn))
+                            conn.drones_passed[turn] += 1
                     except Exception:
                         continue
                     pop_count += 1

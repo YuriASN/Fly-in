@@ -152,6 +152,8 @@ class Connection(DroneHandlers):
         ..., min_length=2, max_length=2, description="Names of both hubs")
     hubs: Tuple[Hub, Hub] = Field(
         ..., description="Tuple with the 2 hubs connected")
+    drones_passed: List[int] = Field(
+        default=[], description="Matrix for drones_passed[turn] = value")
 
     def __init__(self, names: List[str], hubs: Tuple[Hub, Hub],
                  max_drones: int = 1) -> None:
