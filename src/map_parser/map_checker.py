@@ -5,7 +5,7 @@ movements.
 from __future__ import annotations
 from pydantic import (
     BaseModel, Field, model_validator, ValidationError, TypeAdapter)
-from typing import List, Tuple, Optional, Dict, Literal
+from typing import Any, List, Tuple, Optional, Dict, Literal
 from colorama import Style, Fore
 from collections import Counter
 from pathlib import Path
@@ -72,6 +72,9 @@ class DroneHandlers(ABC, BaseModel):
         default=[], description="Current drones on it")
     drone_count: int = Field(
         default=0, description="The amount of drones on it")
+
+    def __init__(self, **data: Any) -> None:
+        BaseModel.__init__(self, **data)
 
     def put_drone(self, drone: Drone, turn: int) -> str:
         """
