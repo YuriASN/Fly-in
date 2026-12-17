@@ -115,7 +115,7 @@ class DroneHandlers(ABC, BaseModel):
             drones_names = ""
             hub_data = ""
             if self.drone_count:
-                drones_names= (
+                drones_names = (
                     "\n" + " ".join(f"D{each.id}" for each in self.drones_in))
             if isinstance(self, Hub):
                 hub_data = f"\nZone: {self.zone}\nColor: {self.color}"
@@ -126,6 +126,7 @@ class DroneHandlers(ABC, BaseModel):
                 f"While getting tooltip output from {self.name}: {err}")
 
         return output
+
 
 class Hub(DroneHandlers):
     zone: Zones = Field(
