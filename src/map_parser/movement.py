@@ -3,7 +3,7 @@ from typing import List
 
 
 class MovementError(BaseException):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__("No drone was moved on this turn!")
 
 
