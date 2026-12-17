@@ -20,7 +20,7 @@ class Popup:
             error: The error message to be displayed.
         """
         self.app = app
-        app._control_widget(False, False, False)
+        app._control_widget(forward=False, play=False)
         popup = tk.Toplevel(
             app, class_="Error", name="error")
         popup.title("Error")

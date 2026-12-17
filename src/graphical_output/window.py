@@ -101,8 +101,6 @@ class Application(tk.Tk):
 
             self._map_put(self.map.file)
         except MovementError as err:
-            self.playing = False
-            self._control_widget(forward=False, play=False)
             popup.Popup(
                 self, f"Moving foward: {err}"
             )
