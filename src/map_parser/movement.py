@@ -2,6 +2,11 @@ from .map_checker import Map, Connection
 from typing import List
 
 
+class MovementError(BaseException):
+    def __init__(self):
+        super().__init__("No drone was moved on this turn!")
+
+
 def _conn_changes(conn: Connection, turn: int) -> List[str]:
     """
         Runns the drone movements on the connection received as a parameter,
@@ -99,16 +104,12 @@ def step_forward(map: Map) -> Map:
     try:
         moves: List[str] = []
         turn = map.turn
-        main_path = map.paths[0]
-        main_names = [main_path.links[0].names[0]]
-        for conn in main_path.links:
-            main_names.append(conn.names[1])
+        main_names = map.paths[0].hub_names
         # Name of hubs on secondary paths
         other_hubs = []
         for path in map.paths[1:]:
             other_hubs += path.hub_names
-        conns = reversed(main_path.links)
-        for conn in conns:
+        for conn in reversed(map.paths[0].links):
             moves += _conn_changes(conn, turn)
             # If any of conn hubs is in another path
             if any(name in other_hubs for name in conn.names):
@@ -125,12 +126,15 @@ def step_forward(map: Map) -> Map:
                                 # Only one movement will be done
                                 moves += _conn_changes(other.links[i], turn)
                                 break
-                        if start_flag:
+                        else:
                             # If the prev hub of main is other's prev hub, stop
-                            if conn.names[0] in other.links[i].names[0]:
+                            if other.links[i].names[0] in main_names:
                                 break
                             moves += _conn_changes(other.links[i], turn)
                         i -= 1
+
+        if not moves:
+            raise MovementError()
         print(" ".join(moves))
 
         map.turn += 1
