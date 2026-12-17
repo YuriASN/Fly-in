@@ -498,4 +498,7 @@ def map_creator(map_file_name: str, root: str) -> Map:
         raise Exception(f"{C_RED}Creating map '{map_file.name}': {err}"
                         f"{C_CLEAR}\n\n{traceback.format_exc()}")
 
+    from pathfinder import get_path
+    map.paths = get_path(map.start_hub, map.end_hub.name, [], [])
+
     return map

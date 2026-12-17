@@ -3,7 +3,6 @@ import tkinter as tk
 from typing import Tuple, List, TypedDict, Literal, Dict
 from map_parser import (
     Level, Map, Connection, Hub, MovementError, get_maps, map_creator)
-from pathfinder import get_path
 from colorama import Fore, Style
 from functools import partial
 import traceback
@@ -269,9 +268,6 @@ class Application(tk.Tk):
                 self.map_frame = tk.LabelFrame(
                     self, text=self.map.name, labelanchor="nw",
                     font=MAINFONT, name=self.map.name.lower())
-
-                self.map.paths = get_path(
-                    self.map.start_hub, self.map.end_hub.name, [], [])
 
                 self._clear_grid(row=1)
                 full_w = self.map.grid_size.x * CELL_W + MARGIN * 2
