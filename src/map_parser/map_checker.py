@@ -107,6 +107,25 @@ class DroneHandlers(ABC, BaseModel):
         except Exception as err:
             raise Exception(f"Removing drone from '{type(self)}':\n\t{err}")
 
+    def tt_output(self) -> str:
+        """
+        Return the string to be put on the tooltip
+        """
+        try:
+            drones_names = ""
+            hub_data = ""
+            if self.drone_count:
+                drones_names= (
+                    "\n" + " ".join(f"D{each.id}" for each in self.drones_in))
+            if isinstance(self, Hub):
+                hub_data = f"\nZone: {self.zone}\nColor: {self.color}"
+            output = f"Max drones: {self.max_drones}{hub_data}{drones_names}"
+
+        except Exception as err:
+            raise Exception(
+                f"While getting tooltip output from {self.name}: {err}")
+
+        return output
 
 class Hub(DroneHandlers):
     zone: Zones = Field(

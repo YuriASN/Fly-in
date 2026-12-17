@@ -171,14 +171,13 @@ class Application(tk.Tk):
                                activefill="cyan", activeoutline="blue")
             canvas.create_text(
                 x + HUB_W // 2, y + HUB_H // 2, state="disabled",
-                text=f"{hub.name.capitalize()}\nDrones: {hub.drone_count}",
+                text=(f"{hub.name.capitalize()}\nDrones: "
+                      f"{hub.drone_count}/{hub.max_drones}"),
                 justify="center", offset="center", fill=letter,
                 font=MAINFONT, tags=[hub.name, "text"])
 
-            # Binds hovering data
-            self.tooltip.bind(
-                hub.name, lambda: f"Max drones: {hub.max_drones}\nZone: "
-                                  f"{hub.zone}\nColor: {hub.color}")
+        # Binds hovering data
+            self.tooltip.bind(hub.name, hub.tt_output)
 
         def _put_conn(canvas: tk.Canvas, conn: Connection) -> None:
             """
@@ -254,9 +253,7 @@ class Application(tk.Tk):
             )
 
             # Binds hovering data
-            self.tooltip.bind(
-                tag, lambda: f"{conn.names[0].capitalize()} -> "
-                f"{conn.names[1].capitalize()}\nMax drones: {conn.max_drones}")
+            self.tooltip.bind(tag, conn.tt_output)
 
         try:
             if not self.map:  # Creates the frames hubs and everything
@@ -345,8 +342,8 @@ class Application(tk.Tk):
                     for item in itens:
                         if "text" in self.map_canvas.itemcget(item, "tags"):
                             self.map_canvas.itemconfigure(
-                                item, text=hub.name.capitalize() +
-                                "\nDrones: " + str(len(hub.drones_in))
+                                item, text=f"{hub.name.capitalize()}\nDrones: "
+                                f"{hub.drone_count}/{hub.max_drones}"
                             )
 
             if self.map_frame:
