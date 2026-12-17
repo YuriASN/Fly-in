@@ -23,7 +23,12 @@ class Popup:
         app._control_widget(False, False, False)
         popup = tk.Toplevel(
             app, class_="Error", name="error")
-        print(f"{C_RED}{error}{C_CLEAR}\n\n{traceback.format_exc()}")
+        popup.title("Error")
+        trace = traceback.format_exc()
+        tback = ""
+        if trace.strip() != "NoneType: None":
+            tback = f"\n\n{trace}"
+        print(f"{C_RED}{error}{C_CLEAR}{tback}")
         popup_frame = tk.Message(popup, font=MAINFONT, text=error)
         popup_frame.grid(row=0, column=0, padx=10, pady=10, sticky="n")
         popup_button = tk.Button(
