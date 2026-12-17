@@ -333,7 +333,10 @@ class Map(BaseModel):
             # Call step forward to move the drones to the turn
             from .movement import step_forward
             if go_turn > self.turn:
-                while go_turn != self.turn:
+                while (
+                    go_turn != self.turn
+                    and self.end_hub.drones_in != self.total_drones
+                ):
                     self = step_forward(self)
                     self._snapshots.update(
                         {self.turn: MapSnapshot(
@@ -352,7 +355,11 @@ class Map(BaseModel):
             raise Exception(f"Moving the map: {err}")
 
 
-def map_creator(map_name: str, root: str) -> Map:
+def map_creator(map_file_name: str, root: str) -> Map:
+    """
+    Receives the map file name and the root directory of all maps,
+    returning that map's class.
+    """
     def hub_factory(value: str, nb_drones: int,
                     start_or_end: bool = False) -> Hub:
         try:
@@ -432,10 +439,10 @@ def map_creator(map_name: str, root: str) -> Map:
             raise Exception(f"Getting data for a connection: {err}")
         return conn
 
-    files = Path(root).rglob(map_name)
+    files = Path(root).rglob(map_file_name)
     map_file = next(files, None)
     if not map_file:
-        raise FileNotFoundError(f"'{map_name}' isn't a valid file.")
+        raise FileNotFoundError(f"'{map_file_name}' isn't a valid file.")
 
     try:
         hubs: List[Hub] = []
