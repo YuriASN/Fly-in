@@ -1,7 +1,8 @@
 from __future__ import annotations
 import tkinter as tk
 from typing import Tuple, List, TypedDict, Literal, Dict
-from map_parser import Level, Map, Connection, Hub, get_maps, map_creator
+from map_parser import (
+    Level, Map, Connection, Hub, MovementError, get_maps, map_creator)
 from pathfinder import get_path
 from colorama import Fore, Style
 from functools import partial
@@ -83,20 +84,28 @@ class Application(tk.Tk):
                 grid.grid_forget()
 
     def _move_forward(self, from_play: bool = False) -> None:
-        if not self.map:
-            raise ValueError(f"{C_RED}No map or path available to move forward"
-                             f"{C_CLEAR}\n\n{traceback.format_exc()}")
-        self.map.move(self.map.turn + 1)
-        if self.map.turn == 1:
-            self._control_widget(backward=True)
-        if self.map.total_drones == self.map.end_hub.drone_count:
-            self._control_widget(forward=False, play=False)
+        try:
+            if not self.map:
+                raise ValueError(
+                    f"{C_RED}No map or path available to move forward"
+                    f"{C_CLEAR}\n\n{traceback.format_exc()}")
+            self.map.move(self.map.turn + 1)
+            if self.map.turn == 1:
+                self._control_widget(backward=True)
+            if self.map.total_drones == self.map.end_hub.drone_count:
+                self._control_widget(forward=False, play=False)
 
-        # Stop the play if Next is hit during it's execution
-        if self.playing is True and from_play is False:
+            # Stop the play if Next is hit during it's execution
+            if self.playing is True and from_play is False:
+                self.playing = False
+
+            self._map_put(self.map.file)
+        except MovementError as err:
             self.playing = False
-
-        self._map_put(self.map.file)
+            self._control_widget(forward=False, play=False)
+            popup.Popup(
+                self, f"Moving foward: {err}"
+            )
 
     def _move_backwards(self) -> None:
         if not self.map:
