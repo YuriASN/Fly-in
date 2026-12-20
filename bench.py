@@ -12,16 +12,16 @@ if __name__ == "__main__":
             print(f"Level: {level.name}")
             for location, pretty_name in level.maps.items():
                 try:
-                    map = map_creator(location, "maps")
                     # Block stdout with the drone movements
                     with (
                         open(os.devnull, "w") as devnull,
                         contextlib.redirect_stdout(devnull),
                     ):
+                        map = map_creator(location, "maps")
                         while map.end_hub.drone_count != map.total_drones:
                             map.move(map.turn + 99)
                     print(f"\tMap '{map.name}': {map.turn} turns")
-                except Exception as err:
+                except (Exception, BaseException) as err:
                     print(f"\tMap '{pretty_name}' ERROR: {err}")
 
     except Exception as err:

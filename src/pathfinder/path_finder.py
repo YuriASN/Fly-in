@@ -23,7 +23,7 @@ class Path(BaseModel):
     hub_names: List[str] = Field(default=[],
                                  description="Name of all Hubs on the path")
 
-    def __init__(self, links: List[Connection], turns: int,
+    def __init__(self, start: str, links: List[Connection], turns: int,
                  moving: int, priority: int) -> None:
         super().__init__(
             links=links,
@@ -31,11 +31,19 @@ class Path(BaseModel):
             moving=moving,
             priority=priority,
         )
-        self.hub_names = [links[0].hubs[0].name]
+        self.hub_names = [links[0].hubs[0].name, links[0].hubs[1].name]
+        if self.hub_names[0] != start:
+            self.hub_names = [links[0].hubs[1].name, links[0].hubs[0].name]
+            links[0].swap_side()
+        for link in links[1:]:
+            if self.hub_names[-1] != link.names[0]:
+                link.swap_side()
+            self.hub_names.append(link.names[1])
+
         self.hub_names += [link.hubs[1].name for link in links]
 
 
-def get_path_recursive(hub: Hub, end: str, all_paths: List[Path],
+def get_path_recursive(hub: Hub, start: str, end: str, all_paths: List[Path],
                        conns: List[Connection], turns: int = 0,
                        priority: int = 0, moving: int = -1) -> List[Path]:
     """
@@ -71,13 +79,13 @@ def get_path_recursive(hub: Hub, end: str, all_paths: List[Path],
 
             if next_hub.name == end:
                 all_paths.append(
-                    Path(links=list(conns), turns=turns + turns_add,
+                    Path(start, links=list(conns), turns=turns + turns_add,
                          moving=moving_new, priority=priority + priority_add))
                 conns.pop()
                 continue
             else:
                 all_paths = get_path_recursive(
-                    next_hub, end, all_paths, conns, turns + turns_add,
+                    next_hub, start, end, all_paths, conns, turns + turns_add,
                     priority + priority_add, moving_new)
                 conns.pop()
 
@@ -91,12 +99,12 @@ def get_path_recursive(hub: Hub, end: str, all_paths: List[Path],
                         f"\t{err}{C_CLEAR}\n\n{traceback.format_exc()}")
 
 
-def get_path(hub: Hub, end: str, all_paths: List[Path],
+def get_path(start: Hub, end: str, all_paths: List[Path],
              conns: List[Connection]) -> List[Path]:
     """
     Return a list with all the paths available from hub to end.
     It does a recursive search until a blocked hub or end hub are found.
     """
-    all_paths = get_path_recursive(hub, end, all_paths, conns)
+    all_paths = get_path_recursive(start, start.name, end, all_paths, conns)
     from .path_organizer import order_paths
     return order_paths(all_paths)

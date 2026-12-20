@@ -182,14 +182,15 @@ class Hub(DroneHandlers):
 class Connection(DroneHandlers):
     names: List[str] = Field(
         ..., min_length=2, max_length=2, description="Names of both hubs")
-    hubs: Tuple[Hub, Hub] = Field(
-        ..., description="Tuple with the 2 hubs connected")
+    hubs: List[Hub] = Field(
+        ..., min_length=2, max_length=2,
+        description="Tuple with the 2 hubs connected")
     drones_passed: List[int] = Field(
         default=[], description="Matrix for drones_passed[turn] = value")
 
     def __init__(self, names: List[str], hubs: Tuple[Hub, Hub],
                  max_drones: int = 1) -> None:
-        super().__init__(name="->".join(names), names=names, hubs=hubs,
+        super().__init__(name="-".join(names), names=names, hubs=hubs,
                          max_drones=max_drones)
 
     @model_validator(mode="after")
@@ -211,6 +212,11 @@ class Connection(DroneHandlers):
         # Add connection to outgoing hub
         self.hubs[0].links.append(self)
         self.hubs[1].links.append(self)
+
+    def swap_side(self) -> None:
+        self.hubs = [hub for hub in reversed(self.hubs)]
+        self.names = [name for name in reversed(self.names)]
+        self.name = "-".join(self.names)
 
 
 # Rebuild Hub model with Connection
