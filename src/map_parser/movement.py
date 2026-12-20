@@ -126,7 +126,7 @@ def step_forward(map: Map) -> Map:
                                 # Only one movement will be done
                                 moves += _conn_changes(other.links[i], turn)
                                 break
-                        else:
+                        if start_flag:
                             # If the prev hub of main is other's prev hub, stop
                             if other.links[i].names[0] in main_names:
                                 break
