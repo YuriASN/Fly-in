@@ -1,6 +1,6 @@
 #! .venv/bin python3.10
 
-from .path_finder import get_path, Path
+from .path_finder import Path
 from ..map_parser import get_maps, Map
 from typing import List, TypedDict
 from colorama import Fore, Style
@@ -51,29 +51,15 @@ def print_maps_paths(all_data: List[MapData]) -> None:
 
 if __name__ == "__main__":
     try:
-        all_data: List[MapData] = []
+        all_data: List[Map] = []
         all_maps = get_maps("maps")
         # print_hub_links(all_maps)
-        print("Maps loaded")
         # print_hubs_xy(all_maps)
-        # Get Paths for each map
-        for each in all_maps:
-            print(f"Getting paths from: '{each.name}'")
-            paths = get_path(each.start_hub, each.end_hub.name, [], [])
-            if not paths:
-                raise Exception(
-                    f"Map '{each.name}' has no path linking hubs start to end")
-            all_data.append(
-                {"map": each,
-                 "all_paths": paths
-                 }
-            )
-        print("All paths loaded")
         # print_maps_paths(all_data)
         for each in all_data:
-            print(f"\n{Fore.GREEN}Map '{each['map'].name}':\n"
+            print(f"\n{Fore.GREEN}Map '{each.name}':\n"
                   f"Normal:{Style.RESET_ALL}")
-            print_paths(each["all_paths"])
+            print_paths(each.paths)
             print("-" * 50)
 
     except KeyboardInterrupt as interr:

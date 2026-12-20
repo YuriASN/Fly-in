@@ -50,6 +50,7 @@ def get_path_recursive(hub: Hub, end: str, all_paths: List[Path],
                 next_hub = link.hubs[1]
             else:
                 next_hub = link.hubs[0]
+            # If any of the passed links has the next hub
             if any(next_hub.name in conn.names for conn in conns):
                 continue
             if next_hub.zone == "blocked":
