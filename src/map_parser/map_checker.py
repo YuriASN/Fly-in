@@ -81,7 +81,7 @@ class DroneHandlers(ABC, BaseModel):
         Add a drone to the drones_in list and increase the drone count.
         Returning the Drone movement (drone id and location it got to).
         """
-        if self.max_drones == self.drones_in:
+        if self.max_drones == self.drone_count:
             raise ValueError(f"{self.name} is already full!")
         try:
             drone.move_turn = turn + 1
@@ -210,6 +210,7 @@ class Connection(DroneHandlers):
     def add_to_hub(self) -> None:
         # Add connection to outgoing hub
         self.hubs[0].links.append(self)
+        self.hubs[1].links.append(self)
 
 
 # Rebuild Hub model with Connection
@@ -231,7 +232,7 @@ class Map(BaseModel):
                                    description="Size of the grid")
     total_drones: int = Field(..., ge=1,
                               description="Total amount of drones on this map")
-    paths: List = Field(
+    paths: List[Any] = Field(
         default=[], description="All the available paths on the map")
 
     def __init__(self, name: str, file: str, level: str, nb_drones: int,
@@ -335,7 +336,7 @@ class Map(BaseModel):
             if go_turn > self.turn:
                 while (
                     go_turn != self.turn
-                    and self.end_hub.drones_in != self.total_drones
+                    and self.end_hub.drone_count != self.total_drones
                 ):
                     self = step_forward(self)
                     self._snapshots.update(

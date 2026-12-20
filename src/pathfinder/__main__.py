@@ -1,7 +1,7 @@
 #! .venv/bin python3.10
 
 from .path_finder import Path
-from ..map_parser import get_maps, Map
+from map_parser import get_maps, Map
 from typing import List, TypedDict
 from colorama import Fore, Style
 import traceback

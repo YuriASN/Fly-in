@@ -1,6 +1,6 @@
 from __future__ import annotations
 import tkinter as tk
-from typing import Tuple, List, TypedDict, Literal, Dict
+from typing import Tuple, List, TypedDict, Literal, Dict, Any, cast
 from map_parser import (
     Level, Map, Connection, Hub, MovementError, get_maps, map_creator)
 from colorama import Fore, Style
@@ -39,6 +39,19 @@ def _get_curr_screen_size() -> Tuple[int, int]:
     return int(geometry[:x_index]), int(geometry[x_index + 1:plus_index])
 
 
+def _get_item_config(canvas: Any, id: int, opt: str) -> str:
+    """
+    Return the value of the configuration that the item has.
+
+    Args:
+        canvas: The canvas that the item is on.
+        id: The number id of the item.
+        opt: The option you're looking for it's value
+    """
+    res = cast(str, canvas.itemcget(id, opt))
+    return res
+
+
 class Application(tk.Tk):
     def __init__(self, root_folder: str) -> None:
         """
@@ -74,7 +87,6 @@ class Application(tk.Tk):
         self._control_widget()
         self._turn_widget()
         self._home_loader()
-        self.grid()
 
     def _clear_grid(self, row: int | None = None) -> None:
         grids = self.grid_slaves(row=row)
@@ -335,7 +347,9 @@ class Application(tk.Tk):
                 for conn in self.map.connections:
                     itens = self.map_canvas.find_withtag("_".join(conn.names))
                     for item in itens:
-                        if "text" in self.map_canvas.itemcget(item, "tags"):
+                        if "text" in _get_item_config(
+                            self.map_canvas, item, "tags"
+                        ):
                             self.map_canvas.itemconfigure(
                                 item, text=str(len(conn.drones_in))
                             )
@@ -343,7 +357,9 @@ class Application(tk.Tk):
                             self.map.start_hub, self.map.end_hub]:
                     itens = self.map_canvas.find_withtag(hub.name)
                     for item in itens:
-                        if "text" in self.map_canvas.itemcget(item, "tags"):
+                        if "text" in _get_item_config(
+                            self.map_canvas, item, "tags"
+                        ):
                             self.map_canvas.itemconfigure(
                                 item, text=f"{hub.name.capitalize()}\nDrones: "
                                 f"{hub.drone_count}/{hub.max_drones}"
