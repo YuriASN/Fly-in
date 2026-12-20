@@ -55,7 +55,7 @@ def order_paths(paths: List[Path]) -> List[Path]:
             "ratio": [path.moving / path.turns for path in paths]
         })
         df = df.sort_values(
-            ["priority", "ratio"], ascending=False)
+            ["ratio", "priority"], ascending=False)
 
         sorted_list = [
             Path.model_validate(row)
