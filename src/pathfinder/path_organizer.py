@@ -42,7 +42,7 @@ def _remove_double(paths: List[Path]) -> List[Path]:
         raise Exception(f"While removing double: {err}")
 
 
-def order_paths(paths: List[Path]) -> List[Path]:
+def order_paths(paths: List[Path], max_paths: int) -> List[Path]:
     """
     Orders the list of Path accordingly to priority and less turns to get more
     drones in the end. Removing paths the double use a hub.
@@ -59,7 +59,7 @@ def order_paths(paths: List[Path]) -> List[Path]:
 
         sorted_list = [
             Path.model_validate(row)
-            for row in df["path"]
+            for row in df["path"][:max_paths]
         ]
         sorted_list = _remove_double(sorted_list)
         return sorted_list

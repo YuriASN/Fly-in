@@ -105,6 +105,9 @@ def get_path(start: Hub, end: str, all_paths: List[Path],
     Return a list with all the paths available from hub to end.
     It does a recursive search until a blocked hub or end hub are found.
     """
+    max_paths = 1
+    for link in start.links:
+        max_paths += min(link.max_drones, link.hubs[1].max_drones)
     all_paths = get_path_recursive(start, start.name, end, all_paths, conns)
     from .path_organizer import order_paths
-    return order_paths(all_paths)
+    return order_paths(all_paths, max_paths)
