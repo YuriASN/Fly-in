@@ -526,7 +526,8 @@ def map_creator(map_file_name: str, root: str) -> Map:
             zone = _zone_adapter.validate_python("normal")
             zone_flag = False
             name, x, y = value.split(" ")[:3]
-            color, max_drones = "", -1
+            color = ""
+            max_drones: int | None = None
             if value.find("[") != -1:
                 values = value[value.find("[") + 1:value.rfind("]")].split(" ")
                 for each in values:
@@ -543,7 +544,7 @@ def map_creator(map_file_name: str, root: str) -> Map:
                                 f"On hub '{name}' color is duplicated!")
                         color = each.split("=")[1]
                     elif each.startswith("max_drones"):
-                        if max_drones != -1:
+                        if max_drones is not None:
                             raise DuplicatedError(
                                 f"On hub '{name}' max_drones is duplicated!")
                         max_drones = int(each.split("=")[1])
@@ -555,7 +556,7 @@ def map_creator(map_file_name: str, root: str) -> Map:
                 color = "none"
             if start_or_end:
                 max_drones = nb_drones
-            elif max_drones == -1:
+            elif max_drones is None:
                 max_drones = 1
             hub = Hub(name, int(x), int(y), color, max_drones, zone)
 
