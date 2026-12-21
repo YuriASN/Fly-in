@@ -10,6 +10,8 @@ if __name__ == "__main__":
         levels = get_maps("maps")
         print("Benchmark of all maps...")
         for level in levels:
+            if level.name not in ["easy", "medium", "hard"]:
+                continue
             print(f"Level: {level.name}")
             for location, pretty_name in level.maps.items():
                 try:

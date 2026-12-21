@@ -78,6 +78,7 @@ instead.
 | `make lint`        | Runs `flake8` and `mypy` with the flags the subject requires        |
 | `make lint-strict` | Runs `flake8` and `mypy --strict`                                   |
 | `make clean`       | Removes `__pycache__` and `.mypy_cache` folders                     |
+| `uv run pyhton terminal.py <map_path>`       | Runs the map/directory with all the maps only in a terminal display |
 
 ### Running
 
@@ -316,19 +317,9 @@ format in the terminal.
 
 - [Python documentation: `tkinter`](https://docs.python.org/3/library/tkinter.html)
   and the [TkDocs tutorial](https://tkdocs.com/tutorial/)
-- [Pydantic documentation](https://docs.pydantic.dev/): models and validators
-- [pandas documentation](https://pandas.pydata.org/docs/): `DataFrame.sort_values`
 - [colorama](https://pypi.org/project/colorama/): colored terminal output
-- [uv documentation](https://docs.astral.sh/uv/)
-- [mypy](https://mypy.readthedocs.io/) and [flake8](https://flake8.pycqa.org/)
-- Depth-first search: [Wikipedia](https://en.wikipedia.org/wiki/Depth-first_search)
-- Maximum flow and edge-disjoint paths:
-  [Edmonds–Karp](https://en.wikipedia.org/wiki/Edmonds%E2%80%93Karp_algorithm)
-  and [Suurballe's algorithm](https://en.wikipedia.org/wiki/Suurballe%27s_algorithm),
-  background on sending many units through a capacity-limited graph
 
 ### AI usage
 
-- This README was drafted with an AI assistant (Claude) from the source code and
-  the subject, then reviewed.
-- *TODO: describe any other tasks and parts of the project where AI was used.*
+- This README was drafted with an AI assistant from the source code and the subject, then reviewed.
+- AI was also used to create test case scenarios to test everything and help debugging.
