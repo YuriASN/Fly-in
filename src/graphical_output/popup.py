@@ -1,3 +1,4 @@
+"""Error popup of the application."""
 from __future__ import annotations
 import tkinter as tk
 from colorama import Fore, Style
@@ -11,11 +12,15 @@ MAINFONT = ("Arial", 10)
 
 
 class Popup:
+    """Error window that sends the user back to the home screen."""
+
     def __init__(self, app: wnd.Application, error: str) -> None:
-        """
-        Creates a popup window with the error message and a button to close
-        the popup and go to the homescreen.
-        Agrs:
+        """Create an error popup with a button back to the home screen.
+
+        The error is also printed on the terminal and the button of the map
+        that failed is disabled.
+
+        Args:
             app: The main window where the popup will be displayed.
             error: The error message to be displayed.
         """
@@ -45,8 +50,6 @@ class Popup:
         self.window = popup
 
     def _popup_close(self) -> None:
-        """
-        Closes the popup window and goes to the home screen of the apllication.
-        """
+        """Close the popup and go back to the home screen."""
         self.window.destroy()
         self.app._home_loader()

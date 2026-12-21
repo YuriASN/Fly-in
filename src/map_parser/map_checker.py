@@ -1,7 +1,4 @@
-"""
-This module Creates the map along with all it's itens and handles it's
-movements.
-"""
+"""Create a map with all its items from a map file."""
 from __future__ import annotations
 from pydantic import (
     BaseModel, Field, model_validator, ValidationError, TypeAdapter)
@@ -19,18 +16,19 @@ Zones = Literal["normal", "restricted", "priority", "blocked"]
 
 
 class DuplicatedError(BaseException):
-    """
-    Duplicated value
-    """
-    pass
+    """Raised when a value that must be unique is duplicated."""
 
 
 class Coordinates(BaseModel):
+    """A pair of x and y values."""
+
     x: int = 0
     y: int = 0
 
 
 class MapSnapshot(BaseModel):
+    """Copy of the hubs and connections of a map at a turn."""
+
     turn: int
     start_hub: Hub
     end_hub: Hub
@@ -39,6 +37,18 @@ class MapSnapshot(BaseModel):
 
     def __init__(self, turn: int, start_hub: Hub, end_hub: Hub,
                  hubs: List[Hub], connections: List[Connection]) -> None:
+        """Save the state of the map at a turn.
+
+        Args:
+            turn: The turn of the snapshot.
+            start_hub: Copy of the start hub.
+            end_hub: Copy of the end hub.
+            hubs: Copies of the other hubs.
+            connections: Copies of the connections.
+
+        Raises:
+            Exception: If the snapshot can't be created.
+        """
         try:
             super().__init__(
                 turn=turn,
@@ -52,6 +62,8 @@ class MapSnapshot(BaseModel):
 
 
 class Drone(BaseModel):
+    """A drone that travels from the start hub to the end hub."""
+
     move_turn: int = Field(
         default=0, description="The turn when it can leave the connection")
     next_hub: Optional["Hub"] = Field(
@@ -60,10 +72,18 @@ class Drone(BaseModel):
     id: int = Field(..., description="Id number of the drone")
 
     def __init__(self, location: Hub | Connection, id: int) -> None:
+        """Create a drone at location.
+
+        Args:
+            location: The hub or connection where the drone is.
+            id: Id number of the drone.
+        """
         super().__init__(location=location.name, id=id)
 
 
 class DroneHandlers(ABC, BaseModel):
+    """Base for the places that hold drones: hubs and connections."""
+
     name: str = Field(
         ..., description="Name of the hub/connection")
     max_drones: int = Field(
@@ -74,12 +94,29 @@ class DroneHandlers(ABC, BaseModel):
         default=0, description="The amount of drones on it")
 
     def __init__(self, **data: Any) -> None:
+        """Create the model from the given fields.
+
+        Args:
+            **data: The values of the fields.
+
+        Raises:
+            ValidationError: If a field has an invalid value.
+        """
         BaseModel.__init__(self, **data)
 
     def put_drone(self, drone: Drone, turn: int) -> str:
-        """
-        Add a drone to the drones_in list and increase the drone count.
-        Returning the Drone movement (drone id and location it got to).
+        """Add a drone to it.
+
+        Args:
+            drone: The drone to add.
+            turn: The current turn. The drone can leave on the next one.
+
+        Returns:
+            The move as 'D<id>-<name>'.
+
+        Raises:
+            ValueError: If it's already full.
+            Exception: If the drone can't be added.
         """
         if self.max_drones == self.drone_count:
             raise ValueError(f"{self.name} is already full!")
@@ -93,9 +130,18 @@ class DroneHandlers(ABC, BaseModel):
             raise Exception(f"Putting drone at '{type(self)}':\n\t{err}")
 
     def pop_drone(self, turn: int, index: int = 0) -> Drone | None:
-        """
-        Remove the drone at the 'index' from the drones_in list and
-        decrease the drone count.
+        """Remove the drone at index if it can move this turn.
+
+        Args:
+            turn: The current turn.
+            index: Position of the drone in drones_in.
+
+        Returns:
+            The drone removed, or None if it can't move yet.
+
+        Raises:
+            ValueError: If there are no drones.
+            Exception: If the drone can't be removed.
         """
         if not self.drone_count:
             raise ValueError(f"No drone to pop on the '{type(self)}'.")
@@ -108,8 +154,13 @@ class DroneHandlers(ABC, BaseModel):
             raise Exception(f"Removing drone from '{type(self)}':\n\t{err}")
 
     def tt_output(self) -> str:
-        """
-        Return the string to be put on the tooltip
+        """Build the text shown on the tooltip.
+
+        Returns:
+            The max drones, the zone and color for hubs, and the drones on it.
+
+        Raises:
+            Exception: If the text can't be built.
         """
         try:
             drones_names = ""
@@ -129,6 +180,8 @@ class DroneHandlers(ABC, BaseModel):
 
 
 class Hub(DroneHandlers):
+    """A point of the map where drones can stop."""
+
     zone: Zones = Field(
         default="normal", description="The type of the zone")
     x: int = Field(
@@ -145,16 +198,38 @@ class Hub(DroneHandlers):
 
     def __init__(self, name: str, x: int, y: int, color: str,
                  max_drones: int = 1, zone: Zones | None = None) -> None:
+        """Create a hub.
+
+        Args:
+            name: Name of the hub.
+            x: X coordinate of the hub.
+            y: Y coordinate of the hub.
+            color: Color to show the hub with.
+            max_drones: Max drones it supports.
+            zone: Type of the zone. None means normal.
+
+        Raises:
+            ValidationError: If a field has an invalid value.
+        """
         super().__init__(name=name, x=x, y=y, color=color,
                          max_drones=max_drones)
         if zone:
             self.zone = zone
 
     def put_drone(self, drone: Drone, turn: int) -> str:
-        """
-        Add a drone to the drones_in list and increase the drone count.
-        Returning the Drone movement (drone id and location it got to)
-        with color if available on Fore.
+        """Add a drone to the hub.
+
+        Args:
+            drone: The drone to add.
+            turn: The current turn. The drone can leave on the next one.
+
+        Returns:
+            The move as 'D<id>-<name>', colored with the hub color if it's a
+            terminal color.
+
+        Raises:
+            ValueError: If the hub is already full.
+            Exception: If the drone can't be added.
         """
         base = super().put_drone(drone, turn)
         color = getattr(Fore, self.color.upper(), None)
@@ -164,6 +239,15 @@ class Hub(DroneHandlers):
 
     @model_validator(mode="after")
     def validade_hub(self) -> "Hub":
+        """Check the name, color and zone of the hub.
+
+        Returns:
+            The hub itself.
+
+        Raises:
+            ValueError: If the name has dashes or spaces, the color has spaces
+                or the zone isn't valid.
+        """
         all_zones = ["normal", "restricted", "priority", "blocked"]
         name = self.name
         if "-" in name:
@@ -180,6 +264,8 @@ class Hub(DroneHandlers):
 
 
 class Connection(DroneHandlers):
+    """A link between two hubs that drones fly through."""
+
     names: List[str] = Field(
         ..., min_length=2, max_length=2, description="Names of both hubs")
     hubs: List[Hub] = Field(
@@ -190,12 +276,29 @@ class Connection(DroneHandlers):
 
     def __init__(self, names: List[str], hubs: Tuple[Hub, Hub],
                  max_drones: int = 1) -> None:
+        """Create a connection between two hubs.
+
+        Args:
+            names: Names of both hubs.
+            hubs: The two hubs connected.
+            max_drones: Max drones it supports at once.
+
+        Raises:
+            ValidationError: If a field has an invalid value.
+        """
         super().__init__(name="-".join(names), names=names, hubs=hubs,
                          max_drones=max_drones)
 
     @model_validator(mode="after")
     def conn_validate(self) -> "Connection":
-        # Validate if connection is duplicated
+        """Check there's only one connection between the two hubs.
+
+        Returns:
+            The connection itself.
+
+        Raises:
+            DuplicatedError: If the hubs are already connected.
+        """
         hub1_links = [
             "_".join(sorted(link.names)) for link in self.hubs[0].links]
         hub2_links = [
@@ -209,7 +312,7 @@ class Connection(DroneHandlers):
         return self
 
     def add_to_hub(self) -> None:
-        # Add connection to outgoing hub
+        """Add the connection to the links of both hubs."""
         self.hubs[0].links.append(self)
         self.hubs[1].links.append(self)
 
@@ -219,6 +322,8 @@ Hub.model_rebuild()
 
 
 class Map(BaseModel):
+    """A map with its hubs, connections, drones and paths."""
+
     level: str = Field(..., description="Level of the map")
     name: str = Field(..., description="Name of the map")
     file: str = Field(..., description="File location of the map")
@@ -239,6 +344,22 @@ class Map(BaseModel):
     def __init__(self, name: str, file: str, level: str, nb_drones: int,
                  start_hub: Hub, end_hub: Hub, hubs: List[Hub],
                  connections: List[Connection]) -> None:
+        """Create the map and put all the drones on the start hub.
+
+        Args:
+            name: Name of the map.
+            file: File name of the map.
+            level: Level of the map.
+            nb_drones: Amount of drones on the map.
+            start_hub: Hub where all the drones start.
+            end_hub: Goal hub for the drones.
+            hubs: All the other hubs.
+            connections: All the connections.
+
+        Raises:
+            ValidationError: If a field has an invalid value.
+            DuplicatedError: If two hubs have the same name.
+        """
         super().__init__(name=name, file=file, level=level, hubs=hubs,
                          total_drones=nb_drones, connections=connections,
                          start_hub=start_hub, end_hub=end_hub,
@@ -251,6 +372,14 @@ class Map(BaseModel):
 
     @model_validator(mode="after")
     def validate_map(self) -> "Map":
+        """Clear the level name of root maps and check for duplicated hubs.
+
+        Returns:
+            The map itself.
+
+        Raises:
+            DuplicatedError: If two hubs have the same name.
+        """
         # Validate the level
         if self.level == "maps":
             self.level = ""
@@ -266,10 +395,10 @@ class Map(BaseModel):
         return self
 
     def _fix_coordinates(self) -> None:
-        """
-        Fix the coordinates of all the maps removing the negative numbers.
-        On each map, it finds the lowest negative x and y in a hub,
-        and add it's value to all hubs coordinations.
+        """Shift hub coordinates to be non-negative and set the grid size.
+
+        Raises:
+            Exception: If the coordinates can't be fixed.
         """
         try:
             x = min(self.start_hub.x, self.end_hub.x)
@@ -293,13 +422,18 @@ class Map(BaseModel):
             raise Exception(f"Fixing coordinates: {err}") from err
 
     def move(self, go_turn: int) -> None:
-        """
-        Move the map to the turn provided as an argument.
-        It first checks if there's a snapshot of that turn done, and only if
-        not it do the changes for the turn saving it on the snapshot.
+        """Move the map to go_turn.
+
+        Saved turns are loaded from their snapshot. New turns are done one
+        step at a time and saved.
 
         Args:
-            go_turn: int = The turn the map has to be on it.
+            go_turn: The turn the map has to be on.
+
+        Raises:
+            MovementError: If no drone could move on a turn.
+            Exception: If the turn is negative, the map has no paths or the
+                move fails.
         """
         try:
             if go_turn < 0:
@@ -358,12 +492,35 @@ class Map(BaseModel):
 
 
 def map_creator(map_file_name: str, root: str) -> Map:
-    """
-    Receives the map file name and the root directory of all maps,
-    returning that map's class.
+    """Read a map file and create its Map, with its paths.
+
+    Args:
+        map_file_name: File name of the map.
+        root: Root directory of all the maps.
+
+    Returns:
+        The map created.
+
+    Raises:
+        FileNotFoundError: If the file isn't found inside root.
+        Exception: If the file has invalid data.
     """
     def hub_factory(value: str, nb_drones: int,
                     start_or_end: bool = False) -> Hub:
+        """Create the Hub described by a hub line.
+
+        Args:
+            value: The line, without the key.
+            nb_drones: Amount of drones on the map.
+            start_or_end: True for the start and end hubs, which hold all
+                the drones.
+
+        Returns:
+            The hub created.
+
+        Raises:
+            Exception: If the line has invalid data.
+        """
         try:
             _zone_adapter: TypeAdapter[Zones] = TypeAdapter(Zones)
             zone = _zone_adapter.validate_python("normal")
@@ -411,6 +568,22 @@ def map_creator(map_file_name: str, root: str) -> Map:
 
     def connection_factory(
             value: str, start: Hub, end: Hub, hubs: List[Hub]) -> Connection:
+        """Create the Connection described by a connection line.
+
+        The connection is also added to both hubs.
+
+        Args:
+            value: The line, without the key.
+            start: The start hub.
+            end: The end hub.
+            hubs: All the other hubs.
+
+        Returns:
+            The connection created.
+
+        Raises:
+            Exception: If the line has invalid data.
+        """
         try:
             max_drones = 1
             if value.find("[") != -1:

@@ -1,3 +1,4 @@
+"""Main window of the application."""
 from __future__ import annotations
 import tkinter as tk
 from typing import Tuple, List, TypedDict, Literal, Dict, Any, cast
@@ -15,17 +16,19 @@ MAINFONT = ("Arial", 10)
 
 
 class LevelData(TypedDict):
+    """Frame of a level and the buttons of its maps."""
+
     frame: tk.LabelFrame
     maps: List[tk.Button]
 
 
 def _get_curr_screen_size() -> Tuple[int, int]:
-    """
-    Workaround to get the size of the current screen in a multi-screen setup.
+    """Return the size of the current screen.
+
+    Workaround to get the right size in a multi-screen setup.
 
     Returns:
-        int: width
-        int: height
+        The width and height of the screen, in pixels.
     """
     root = tk.Tk()
     root.update_idletasks()
@@ -40,26 +43,31 @@ def _get_curr_screen_size() -> Tuple[int, int]:
 
 
 def _get_item_config(canvas: Any, id: int, opt: str) -> str:
-    """
-    Return the value of the configuration that the item has.
+    """Return the value of an option of a canvas item.
 
     Args:
         canvas: The canvas that the item is on.
         id: The number id of the item.
-        opt: The option you're looking for it's value
+        opt: The name of the option.
+
+    Returns:
+        The value of the option.
     """
     res = cast(str, canvas.itemcget(id, opt))
     return res
 
 
 class Application(tk.Tk):
+    """Main window to choose a map and watch the drones move on it."""
+
     def __init__(self, root_folder: str) -> None:
-        """
-        Starts the application receiving the name of the directory where the
-        maps are.
+        """Start the application with the maps found in root_folder.
 
         Args:
-            root_folder: Root directory for all the maps
+            root_folder: Root directory for all the maps.
+
+        Raises:
+            Exception: If tkinter can't be started or the maps can't be read.
         """
         try:
             self.screen_x, self.screen_y = _get_curr_screen_size()
@@ -89,12 +97,27 @@ class Application(tk.Tk):
         self._home_loader()
 
     def _clear_grid(self, row: int | None = None) -> None:
+        """Remove every widget but the menu from the grid.
+
+        Args:
+            row: Only remove the widgets on this row. None removes all.
+        """
         grids = self.grid_slaves(row=row)
         for grid in grids:
             if grid.cget("text") != "Menu":
                 grid.grid_forget()
 
     def _move_forward(self, from_play: bool = False) -> None:
+        """Move the map one turn forward and update the screen.
+
+        A popup is shown if no drone can move.
+
+        Args:
+            from_play: True when called by the play loop.
+
+        Raises:
+            ValueError: If no map is loaded.
+        """
         try:
             if not self.map:
                 raise ValueError(
@@ -117,6 +140,11 @@ class Application(tk.Tk):
             )
 
     def _move_backwards(self) -> None:
+        """Move the map one turn back and update the screen.
+
+        Raises:
+            ValueError: If no map is loaded or it's still on turn 0.
+        """
         if not self.map:
             raise ValueError(f"{C_RED}No map or path available to move"
                              f"backwards{C_CLEAR}\n\n{traceback.format_exc()}")
@@ -134,7 +162,17 @@ class Application(tk.Tk):
         self._map_put(self.map.file)
 
     def _play_pause(self, loop_call: bool = False) -> None:
+        """Start or stop playing the turns automatically.
+
+        Args:
+            loop_call: True when called by the play loop itself.
+
+        Raises:
+            ValueError: If no map is loaded.
+            Exception: If a turn fails while playing.
+        """
         def _stop_play() -> None:
+            """Stop playing and reset the button text."""
             self.playing = False
             self.play_button.config(text="Play")
 
@@ -166,11 +204,26 @@ class Application(tk.Tk):
             raise Exception(f"While playing: {err}")
 
     def _map_put(self, map_raw: str) -> None:
+        """Draw the map on the screen, or update it if already drawn.
+
+        Any error is shown on a popup.
+
+        Args:
+            map_raw: File name of the map.
+        """
         CELL_W, CELL_H, MARGIN = 240, 120, 60
         HUB_RELATION = 1.7
         HUB_W, HUB_H = int(CELL_W // HUB_RELATION), int(CELL_H // HUB_RELATION)
 
         def _color_check(color: str) -> bool:
+            """Check if tkinter knows a color.
+
+            Args:
+                color: Name of the color.
+
+            Returns:
+                True if the color can be used, False otherwise.
+            """
             try:
                 self.winfo_rgb(color)
                 return True
@@ -179,8 +232,15 @@ class Application(tk.Tk):
 
         def _put_hub(canvas: tk.Canvas, color: str, letter: str,
                      hub: Hub, x: int, y: int) -> None:
-            """
-            Places a hub on the canvas using x and y pixel coordinates.
+            """Draw a hub and its label at the x and y pixel coordinates.
+
+            Args:
+                canvas: The canvas to draw on.
+                color: Fill color of the hub.
+                letter: Color of the label text.
+                hub: The hub to draw.
+                x: X pixel coordinate of the hub cell.
+                y: Y pixel coordinate of the hub cell.
             """
             x += HUB_W
             y += HUB_H
@@ -198,9 +258,11 @@ class Application(tk.Tk):
             self.tooltip.bind(hub.name, hub.tt_output)
 
         def _put_conn(canvas: tk.Canvas, conn: Connection) -> None:
-            """
-            Places the conn inside the canvas using it's hubs to figure out
-            the coordinates.
+            """Draw a connection between its hubs, with its drone count.
+
+            Args:
+                canvas: The canvas to draw on.
+                conn: The connection to draw.
             """
             # Coordinates position for the width plus space
             x_left = HUB_W - 10  # Left of cicle
@@ -259,6 +321,13 @@ class Application(tk.Tk):
             # Bind tags of line and text to change both colors when hovering
             def _set_conn_color(_event: tk.Event, curr_tag: str,
                                 color: str) -> None:
+                """Set the color of the items with curr_tag.
+
+                Args:
+                    _event: The mouse event that triggered it. Not used.
+                    curr_tag: Tag of the items to color.
+                    color: The new color.
+                """
                 canvas.itemconfig(curr_tag, fill=color)
 
             canvas.tag_bind(
@@ -382,8 +451,13 @@ class Application(tk.Tk):
             popup.Popup(self, f"Putting map: {err}")
 
     def _get_levels_grid(self, levels: List[Level]) -> None:
-        """
-        Saves the whole level grid for future use
+        """Create the frame and map buttons of each level for later use.
+
+        Args:
+            levels: The levels with their maps.
+
+        Raises:
+            Exception: If the widgets can't be created.
         """
         try:
             self.levels: Dict[str, LevelData] = {}
@@ -407,7 +481,11 @@ class Application(tk.Tk):
                             f"{err}{C_CLEAR}\n\n{traceback.format_exc()}")
 
     def _home_loader(self) -> None:
-        "Goes to the map choosing screen"
+        """Go back to the map choosing screen.
+
+        Raises:
+            Exception: If the screen can't be loaded.
+        """
         try:
             if self.map_frame:
                 print()
@@ -432,13 +510,31 @@ class Application(tk.Tk):
                             f"{C_CLEAR}\n\n{traceback.format_exc()}")
 
     def _menu_widget(self) -> None:
+        """Create the menu with the Home and Quit buttons.
+
+        Raises:
+            Exception: If the menu can't be created.
+        """
         def _quit_widget(self: Application) -> None:
+            """Create the Quit button.
+
+            Args:
+                self: The application.
+            """
             quit_button = tk.Button(
                 self.menu_frame, text="Quit", padx=6, pady=6,
                 font=MAINFONT, command=self.quit)
             quit_button.grid(row=0, column=1)
 
         def _home_widget(self: Application) -> tk.Button:
+            """Create the Home button.
+
+            Args:
+                self: The application.
+
+            Returns:
+                The Home button, disabled.
+            """
             home_button = tk.Button(
                 self.menu_frame, text="Home", padx=6, pady=6,
                 font=MAINFONT, command=self._home_loader,
@@ -460,8 +556,18 @@ class Application(tk.Tk):
                             f"{C_CLEAR}\n\n{traceback.format_exc()}")
 
     def _turn_widget(self, turn: int | None = None) -> None:
+        """Create the turn counter, or show it with the given turn.
 
+        Args:
+            turn: Turn to show. None creates the widget.
+        """
         def _turn_update(self: Application, turn: int) -> None:
+            """Set the turn counter text.
+
+            Args:
+                self: The application.
+                turn: The turn to show.
+            """
             self._turn_counter.configure(text=f"{turn}")
 
         if turn is None:
@@ -481,19 +587,45 @@ class Application(tk.Tk):
                         backward: bool | None = None,
                         play: bool | None = None,
                         turn: int | None = None) -> None:
+        """Create the control buttons, or enable/disable them.
+
+        With no arguments the buttons are created. Otherwise each button
+        given True is enabled and each given False is disabled.
+
+        Args:
+            forward: State of the Next button.
+            backward: State of the Prev. button.
+            play: State of the Play button.
+            turn: Not used.
+        """
         def _forward_widget(activate: bool) -> None:
+            """Enable or disable the Next button.
+
+            Args:
+                activate: True to enable, False to disable.
+            """
             if activate:
                 self.forward_button.configure(state="normal")
             else:
                 self.forward_button.configure(state="disabled")
 
         def _backward_widget(activate: bool) -> None:
+            """Enable or disable the Prev. button.
+
+            Args:
+                activate: True to enable, False to disable.
+            """
             if activate:
                 self.backward_button.configure(state="normal")
             else:
                 self.backward_button.configure(state="disabled")
 
         def _play_pause_widget(activate: bool) -> None:
+            """Enable or disable the Play button.
+
+            Args:
+                activate: True to enable, False to disable.
+            """
             if activate:
                 self.play_button.configure(state="normal")
             else:

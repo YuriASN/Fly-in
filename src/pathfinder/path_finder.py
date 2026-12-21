@@ -1,3 +1,4 @@
+"""Find every path from the start hub to the end hub."""
 from map_parser import Hub, Connection
 from typing import List
 from pydantic import Field, BaseModel, ValidationError
@@ -10,6 +11,8 @@ C_CLEAR = Style.RESET_ALL
 
 
 class Path(BaseModel):
+    """Connections from the start hub to the end hub, with their stats."""
+
     links: List[Connection] = Field(
         ..., description="List of valid connections "
         "connecting start_hub to end_hub")
@@ -28,6 +31,18 @@ class Path(BaseModel):
 
     def __init__(self, start: str, links: List[Connection], turns: int,
                  moving: int, priority: int) -> None:
+        """Create a path from start and record the direction of each link.
+
+        Args:
+            start: Name of the hub where the path starts.
+            links: Connections from start to the end hub, in order.
+            turns: Turns a drone needs to go through the path.
+            moving: Max drones the path can move at once.
+            priority: Amount of priority hubs on the path.
+
+        Raises:
+            ValidationError: If a field has an invalid value.
+        """
         super().__init__(
             links=links,
             turns=turns,
@@ -53,9 +68,27 @@ class Path(BaseModel):
 def get_path_recursive(hub: Hub, start: str, end: str, all_paths: List[Path],
                        conns: List[Connection], turns: int = 0,
                        priority: int = 0, moving: int = -1) -> List[Path]:
-    """
-    Return a list with all the paths available from hub to end.
-    It does a recursive search until a blocked hub or end hub are found.
+    """Find all the paths from hub to end.
+
+    It searches recursively, skipping blocked hubs and hubs already on the
+    path, until the end hub is found.
+
+    Args:
+        hub: The hub to search from.
+        start: Name of the hub where the paths start.
+        end: Name of the hub where the paths end.
+        all_paths: The paths found so far.
+        conns: The connections of the current path.
+        turns: Turns needed to get to hub.
+        priority: Priority hubs passed to get to hub.
+        moving: Max drones the current path can move at once. -1 if there
+            are no connections yet.
+
+    Returns:
+        all_paths with the new paths found.
+
+    Raises:
+        Exception: If a path can't be created.
     """
     try:
         for link in hub.links:
@@ -108,9 +141,21 @@ def get_path_recursive(hub: Hub, start: str, end: str, all_paths: List[Path],
 
 def get_path(start: Hub, end: str, all_paths: List[Path],
              conns: List[Connection]) -> List[Path]:
-    """
-    Return a list with all the paths available from hub to end.
-    It does a recursive search until a blocked hub or end hub are found.
+    """Find the best paths from start to end, ordered.
+
+    The amount of paths is limited by how many drones can leave start.
+
+    Args:
+        start: The hub where the paths start.
+        end: Name of the hub where the paths end.
+        all_paths: Paths already found, usually empty.
+        conns: Connections already on the path, usually empty.
+
+    Returns:
+        The paths, ordered by turns and priority.
+
+    Raises:
+        Exception: If the paths can't be found or ordered.
     """
     max_paths = 1
     for link in start.links:

@@ -1,4 +1,5 @@
 #!.venv/bin python3.10
+"""Order the paths found and remove their repeated connections."""
 
 from typing import List
 from colorama import Style, Fore
@@ -12,11 +13,19 @@ C_CLEAR = Style.RESET_ALL
 
 
 def _remove_double(paths: List[Path]) -> List[Path]:
-    """
-    Remove all the connections that are already used by another path.
-    This leaves only the connection that will lead to a different path.
-    That way when a turn is being done it doesn't have to search nothing
-    on the hubs that already changed.
+    """Remove from each path the connections used by a previous path.
+
+    Only the connections that lead to a different path are left, so a turn
+    doesn't search again the hubs that already changed.
+
+    Args:
+        paths: The paths, best first.
+
+    Returns:
+        The same paths without the repeated connections.
+
+    Raises:
+        Exception: If the connections can't be removed.
     """
     try:
         if not paths:
@@ -43,10 +52,17 @@ def _remove_double(paths: List[Path]) -> List[Path]:
 
 
 def order_paths(paths: List[Path], max_paths: int) -> List[Path]:
-    """
-    Orders the list of Path accordingly to priority and less turns to get more
-    drones in the end. Removing paths the double use a hub.
-    Returns the ordered list.
+    """Order the paths by drones per turn ratio and priority.
+
+    Args:
+        paths: The paths to order.
+        max_paths: How many paths to keep.
+
+    Returns:
+        The best max_paths paths, without repeated connections.
+
+    Raises:
+        Exception: If the paths can't be ordered.
     """
     try:
         df = pd.DataFrame({

@@ -1,4 +1,5 @@
 #! .venv/bin python3.10
+"""Print the levels and maps found in the maps directory."""
 
 from .get_maps import get_maps
 

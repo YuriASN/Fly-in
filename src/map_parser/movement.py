@@ -1,23 +1,29 @@
+"""Move the drones of a map one turn at a time."""
 from .map_checker import Map, Connection
 from typing import List, Tuple
 
 
 class MovementError(BaseException):
+    """Raised when no drone could move on a turn."""
+
     def __init__(self) -> None:
+        """Create the error for a turn where no drone moved."""
         super().__init__("No drone was moved on this turn!")
 
 
 def _conn_changes(conn: Connection, turn: int, swap: bool) -> List[str]:
-    """
-        Runns the drone movements on the connection received as a parameter,
-        using the current turn (parameter) to see available moves.
+    """Move the drones on a connection for the turn.
 
-        Args:
-            conn: Connection to do the drone movements.
-            turn: The current turn of the map
+    Args:
+        conn: Connection to do the drone movements on.
+        turn: The current turn of the map.
+        swap: True if the drones go from the second hub to the first.
 
-        Return:
-            List[str]: List of the Drone id followed by where it moved to
+    Returns:
+        The drone id followed by where it moved to, for each move.
+
+    Raises:
+        Exception: If the drones can't be moved.
     """
     try:
         moves: List[str] = []
@@ -94,9 +100,14 @@ def _conn_changes(conn: Connection, turn: int, swap: bool) -> List[str]:
 
 
 def _right_order(conn: Connection, swap: bool) -> Tuple[str, str]:
-    """
-        Returns the names of the connection hubs as (prev, next), following
-        the direction given by the swap flag.
+    """Get the connection hub names in the direction of the drones.
+
+    Args:
+        conn: The connection.
+        swap: True if the drones go from the second hub to the first.
+
+    Returns:
+        The names of the previous and next hubs.
     """
     if swap:
         return conn.names[1], conn.names[0]
@@ -104,15 +115,19 @@ def _right_order(conn: Connection, swap: bool) -> Tuple[str, str]:
 
 
 def step_forward(map: Map) -> Map:
-    """
-        Uses the map received as parameter to move it 1 step forward.
-        It does the movement accordingly to the paths available on the map.
+    """Move the map one turn forward, following its paths.
 
-        Args:
-            map: The current map
+    The moves are printed on the terminal.
 
-        Return:
-            The new map with the turn done
+    Args:
+        map: The current map.
+
+    Returns:
+        The map with the turn done.
+
+    Raises:
+        MovementError: If no drone could move.
+        Exception: If the drones can't be moved.
     """
     try:
         moves: List[str] = []

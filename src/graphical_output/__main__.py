@@ -1,4 +1,5 @@
 #!.venv/bin pyhton3.10
+"""Start the graphical application."""
 from .window import Application
 
 if __name__ == "__main__":

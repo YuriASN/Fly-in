@@ -1,4 +1,5 @@
 #!.venv/bin/python3.10
+"""Print how many turns each map takes to finish."""
 from map_parser import get_maps, map_creator
 import contextlib
 import os

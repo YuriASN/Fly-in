@@ -1,4 +1,5 @@
 #!./venv/bin/ python3
+"""Start the Fly-in graphical application."""
 from graphical_output import Application
 
 if __name__ == "__main__":

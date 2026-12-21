@@ -1,3 +1,4 @@
+"""Find the levels and maps in the maps directory."""
 from typing import List, Dict
 import pathlib
 from pydantic import BaseModel, Field
@@ -11,6 +12,8 @@ C_CLEAR = Style.RESET_ALL
 
 
 class Level(BaseModel):
+    """Group of maps from the same directory."""
+
     name: str = Field(...,
                       description="The name of the level")
     maps_amount: int = Field(default=0,
@@ -20,17 +23,31 @@ class Level(BaseModel):
                                  "Raw as key, pretty as value")
 
     def __init__(self, name: str, maps: Dict[str, str]) -> None:
-        """
-            Start a level with it's name, amount of maps and maps names.
+        """Create a level with its name and maps.
 
-            Args:
-                name: Level name
-                maps: List of maps names
+        Args:
+            name: Level name.
+            maps: Map file names as keys, pretty names as values.
         """
         super().__init__(name=name, maps_amount=len(maps), maps=maps)
 
 
 def get_maps(location: str) -> List[Level]:
+    """Find the levels in location, with their maps.
+
+    Each directory is a level and each .txt file in it is a map.
+
+    Args:
+        location: Root directory of the maps.
+
+    Returns:
+        The levels found.
+
+    Raises:
+        PermissionError: If location can't be read.
+        TypeError: If location isn't a directory.
+        Exception: If the levels can't be created.
+    """
     try:
         parent_dir = pathlib.Path(location)
         if not os.access(parent_dir, os.R_OK):

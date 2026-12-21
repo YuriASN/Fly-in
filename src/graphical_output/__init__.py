@@ -1,3 +1,4 @@
+"""Graphical interface to choose maps and watch the drones move."""
 from .window import Application
 
 
