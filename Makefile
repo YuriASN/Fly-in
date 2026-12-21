@@ -14,6 +14,7 @@ benchmark:
 clean:
 	@find . -type d \( -name '.mypy_cache' -o -name '__pycache__' \) \
 	-print -exec rm -rf {} +
+	uv cache clean
 
 lint:
 	-uv run flake8 $(EXCLUDES) .

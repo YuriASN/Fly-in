@@ -23,6 +23,12 @@ fly-in = "fly_in:main"
 requires = ["uv_build>=0.12.17,<0.13.0"]
 build-backend = "uv_build"
 
+[tool.uv]
+# Only use the system Python, never download one: its tkinter uses the system Tk, which renders
+# anti-aliased fonts. uv-managed builds bundle a Tk without Xft support,
+# so text falls back to pixelated bitmap fonts.
+python-preference = "only-system"
+
 [dependency-groups]
 dev = [
     "types-pillow>=10.2.0.20240822",
