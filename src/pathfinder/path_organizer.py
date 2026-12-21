@@ -33,18 +33,14 @@ def _remove_double(paths: List[Path]) -> List[Path]:
         passed_conns: List[str] = [
             "_".join(link.names) for link in paths[0].links]
         for path in paths[1:]:
-            removed = 0
-            for i in range(len(path.links)):
-                if (
-                    "_".join(path.links[i - removed].names)
-                    in passed_conns
-                ):
-                    path.links.pop(i - removed)
-                    removed += 1
-            # Update the hub names
-            path.hub_names = [path.links[0].hubs[0].name]
-            for link in path.links:
-                path.hub_names.append(link.hubs[1].name)
+            # Keep each link with its direction flag
+            kept = [
+                (link, swap) for link, swap in zip(path.links, path.swap)
+                if "_".join(link.names) not in passed_conns
+            ]
+            path.links = [link for link, _ in kept]
+            path.swap = [swap for _, swap in kept]
+            path.update_hub_names()
 
         return paths
     except Exception as err:

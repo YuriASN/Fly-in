@@ -49,20 +49,19 @@ class Path(BaseModel):
             moving=moving,
             priority=priority,
         )
-        for _ in links:
-            self.swap.append(False)
-        self.hub_names = [links[0].hubs[0].name, links[0].hubs[1].name]
-        if self.hub_names[0] != start:
-            self.hub_names = [links[0].hubs[1].name, links[0].hubs[0].name]
-            self.swap[0] = True
-        for i, link in enumerate(links[1:]):
-            if self.hub_names[-1] == link.names[1]:
-                self.swap[i + 1] = True
-                self.hub_names.append(link.names[0])
-            else:
-                self.hub_names.append(link.names[1])
+        current = start
+        for link in links:
+            swap = link.names[1] == current
+            self.swap.append(swap)
+            current = link.names[0] if swap else link.names[1]
+        self.update_hub_names()
 
-        self.hub_names += [link.hubs[1].name for link in links]
+    def update_hub_names(self) -> None:
+        """Rebuild hub_names from the links, following their direction."""
+        first = self.links[0]
+        self.hub_names = [first.names[1] if self.swap[0] else first.names[0]]
+        for link, swap in zip(self.links, self.swap):
+            self.hub_names.append(link.names[0] if swap else link.names[1])
 
 
 def get_path_recursive(hub: Hub, start: str, end: str, all_paths: List[Path],
