@@ -31,5 +31,7 @@ python-preference = "only-system"
 
 [dependency-groups]
 dev = [
+    "flake8>=7.4.1",
+    "mypy>=2.5.0",
     "types-pillow>=10.2.0.20240822",
 ]
