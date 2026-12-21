@@ -7,6 +7,7 @@ run:
 	uv run python main.py
 
 debug:
+	uv run python -m pdb main.py
 
 benchmark:
 	uv run python bench.py
