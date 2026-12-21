@@ -1,5 +1,5 @@
 from .map_checker import Map, Connection
-from typing import List
+from typing import List, Tuple
 
 
 class MovementError(BaseException):
@@ -7,7 +7,7 @@ class MovementError(BaseException):
         super().__init__("No drone was moved on this turn!")
 
 
-def _conn_changes(conn: Connection, turn: int) -> List[str]:
+def _conn_changes(conn: Connection, turn: int, swap: bool) -> List[str]:
     """
         Runns the drone movements on the connection received as a parameter,
         using the current turn (parameter) to see available moves.
@@ -22,7 +22,10 @@ def _conn_changes(conn: Connection, turn: int) -> List[str]:
     try:
         moves: List[str] = []
         conn.drones_passed.append(0)
-        prev_hub, next_hub = conn.hubs[0], conn.hubs[1]
+        if swap:
+            prev_hub, next_hub = conn.hubs[1], conn.hubs[0]
+        else:
+            prev_hub, next_hub = conn.hubs[0], conn.hubs[1]
         if (
             prev_hub.drone_count == 0
             and next_hub.drone_count == 0
@@ -30,7 +33,7 @@ def _conn_changes(conn: Connection, turn: int) -> List[str]:
         ):
             return moves
         # If drones in connection (next_hub is restricted).
-        if conn.hubs[1].zone == "restricted":
+        if next_hub.zone == "restricted":
             pop_count = 0
             # Move from connection to next_hub.
             for i in range(conn.drone_count):
@@ -90,6 +93,16 @@ def _conn_changes(conn: Connection, turn: int) -> List[str]:
         raise Exception(f"Moving drones on connection: {err}")
 
 
+def _right_order(conn: Connection, swap: bool) -> Tuple[str, str]:
+    """
+        Returns the names of the connection hubs as (prev, next), following
+        the direction given by the swap flag.
+    """
+    if swap:
+        return conn.names[1], conn.names[0]
+    return conn.names[0], conn.names[1]
+
+
 def step_forward(map: Map) -> Map:
     """
         Uses the map received as parameter to move it 1 step forward.
@@ -109,29 +122,36 @@ def step_forward(map: Map) -> Map:
         other_hubs = []
         for path in map.paths[1:]:
             other_hubs += path.hub_names
-        for conn in reversed(map.paths[0].links):
-            moves += _conn_changes(conn, turn)
+        link_count = len(map.paths[0].links)
+        for i, conn in enumerate(reversed(map.paths[0].links)):
+            main_swap = map.paths[0].swap[link_count - i - 1]
+            main_prev, main_next = _right_order(conn, main_swap)
+            moves += _conn_changes(conn, turn, main_swap)
             # If any of conn hubs is in another path
             if any(name in other_hubs for name in conn.names):
                 for other in map.paths[1:]:
-                    i = len(other.links) - 1
+                    j = len(other.links) - 1
                     start_flag = False
-                    while i >= 0:
+                    while j >= 0:
+                        other_prev, other_next = _right_order(
+                            other.links[j], other.swap[j])
                         if not start_flag:
                             # If next hub of main is other's next hub, start
-                            if conn.names[1] in other.links[i].names[1]:
+                            if main_next == other_next:
                                 start_flag = True
                             # If prev hub of main is other's prev hub
-                            elif conn.names[0] in other.links[i].names[0]:
+                            elif main_prev == other_prev:
                                 # Only one movement will be done
-                                moves += _conn_changes(other.links[i], turn)
+                                moves += _conn_changes(other.links[j], turn,
+                                other.swap[j])
                                 break
                         if start_flag:
                             # If the prev hub of main is other's prev hub, stop
-                            if other.links[i].names[0] in main_names:
+                            if other_prev in main_names:
                                 break
-                            moves += _conn_changes(other.links[i], turn)
-                        i -= 1
+                            moves += _conn_changes(other.links[j], turn,
+                            other.swap[j])
+                        j -= 1
 
         if not moves:
             raise MovementError()

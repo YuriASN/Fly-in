@@ -213,11 +213,6 @@ class Connection(DroneHandlers):
         self.hubs[0].links.append(self)
         self.hubs[1].links.append(self)
 
-    def swap_side(self) -> None:
-        self.hubs = [hub for hub in reversed(self.hubs)]
-        self.names = [name for name in reversed(self.names)]
-        self.name = "-".join(self.names)
-
 
 # Rebuild Hub model with Connection
 Hub.model_rebuild()

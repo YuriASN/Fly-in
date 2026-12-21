@@ -13,6 +13,9 @@ class Path(BaseModel):
     links: List[Connection] = Field(
         ..., description="List of valid connections "
         "connecting start_hub to end_hub")
+    swap: List[bool] = Field(default=[],
+                             description="Boolean telling if that connection "
+                             "works the other way around")
     turns: int = Field(
         ..., description="Total amount of turns a drone need to go through "
         "this path")
@@ -31,14 +34,18 @@ class Path(BaseModel):
             moving=moving,
             priority=priority,
         )
+        for _ in links:
+            self.swap.append(False)
         self.hub_names = [links[0].hubs[0].name, links[0].hubs[1].name]
         if self.hub_names[0] != start:
             self.hub_names = [links[0].hubs[1].name, links[0].hubs[0].name]
-            links[0].swap_side()
-        for link in links[1:]:
-            if self.hub_names[-1] != link.names[0]:
-                link.swap_side()
-            self.hub_names.append(link.names[1])
+            self.swap[0] = True
+        for i, link in enumerate(links[1:]):
+            if self.hub_names[-1] == link.names[1]:
+                self.swap[i + 1] = True
+                self.hub_names.append(link.names[0])
+            else:
+                self.hub_names.append(link.names[1])
 
         self.hub_names += [link.hubs[1].name for link in links]
 
