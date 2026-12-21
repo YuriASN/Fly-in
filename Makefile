@@ -4,12 +4,12 @@ install:
 	uv sync
 
 run:
-	uv run python3.10 main.py
+	uv run python main.py
 
 debug:
 
 benchmark:
-	uv run python3.10 bench.py
+	uv run python bench.py
 
 clean:
 	@find . -type d \( -name '.mypy_cache' -o -name '__pycache__' \) \
