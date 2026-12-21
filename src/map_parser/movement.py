@@ -143,14 +143,14 @@ def step_forward(map: Map) -> Map:
                             elif main_prev == other_prev:
                                 # Only one movement will be done
                                 moves += _conn_changes(other.links[j], turn,
-                                other.swap[j])
+                                                       other.swap[j])
                                 break
                         if start_flag:
                             # If the prev hub of main is other's prev hub, stop
                             if other_prev in main_names:
                                 break
                             moves += _conn_changes(other.links[j], turn,
-                            other.swap[j])
+                                                   other.swap[j])
                         j -= 1
 
         if not moves:
